@@ -13,6 +13,8 @@ Bienvenido al centro de documentación de **Folium**, Sistema Integrado de Gesti
 | 📋 [Requisitos Funcionales](file:///d:/folium-app/docs/functional-requirements.md) | Catálogo WEMI, Circulación, Autenticación, Búsqueda, Red Multi-Sede y Recomendaciones. |
 | ⚡ [Requisitos No Funcionales](file:///d:/folium-app/docs/non-functional-requirements.md) | Métricas de latencia, seguridad, desacoplamiento de dominio, throughput y usabilidad. |
 | 📖 [Historias de Usuario](file:///d:/folium-app/docs/user-stories.md) | Historias redactadas en sintaxis Gherkin (Given-When-Then) organizadas en 6 épicas. |
+| ✅ [Alcance y criterios de aceptación](scope-and-acceptance.md) | Alcance candidato, decisiones pendientes y criterios DoR/DoD. |
+| 🧪 [Casos de prueba](test-cases.md) | Casos de aceptación propuestos y estrategia de ejecución trazables a requisitos e historias. |
 
 ---
 

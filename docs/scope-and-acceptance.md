@@ -1,0 +1,71 @@
+# Alcance y criterios de aceptación — Folium
+
+> **Estado: borrador para validar.** Este documento organiza los requisitos actuales; no confirma que las funciones estén implementadas ni sustituye una decisión del responsable del producto.
+
+## 1. Objetivo del producto
+
+Folium busca apoyar la operación de una red de bibliotecas mediante un catálogo WEMI compartido, circulación de ejemplares y consulta de disponibilidad por sede. El sistema contempla una API Laravel y una SPA Vue.
+
+La documentación existente describe el producto objetivo. Para saber qué está realmente entregado, hay que contrastar cada requisito con código, pruebas automatizadas y una demostración verificable.
+
+## 2. Alcance candidato para la primera entrega
+
+Se propone tomar los requisitos de prioridad **Alta** existentes como línea base candidata, sujeto a confirmación del responsable del producto:
+
+| Capacidad | Requisitos relacionados | Resultado verificable |
+| --- | --- | --- |
+| Catálogo WEMI y ejemplares | RF1.1–RF1.4 | Crear y consultar obras, expresiones, manifestaciones y ejemplares; validar relaciones, sede obligatoria y código de barras único. |
+| Préstamos, devoluciones y reservas | RF2.1, RF2.2, RF2.4, RF2.5 | Registrar operaciones permitidas, rechazar operaciones no elegibles, respetar FIFO y repatriar devoluciones intersede. |
+| Identidad y permisos | RF3.1–RF3.3 | Autenticar usuarios y aplicar permisos y restricciones de sede en cada operación protegida. |
+| OPAC y disponibilidad | RF4.1, RF5.1 | Buscar obras y presentar disponibilidad correcta, desglosada por sede. |
+| Transferencias entre sedes | RF5.2, RF5.3, RF5.6 | Solicitar y recibir transferencias; registrar el resultado de incidencias y notificar el efecto sobre reservas. |
+| Formularios y catálogo de sedes | RF5.5, RF7.1–RF7.4 | Gestionar sedes según permisos y mostrar estados de validación y disponibilidad de forma comprensible. |
+| Notificación de reservas | RF6.2 | Notificar la disponibilidad asignada por el canal configurado. |
+
+### Fuera de la línea base candidata
+
+Los requisitos de prioridad **Media** se proponen para una iteración posterior, salvo que el responsable del producto los eleve: filtros facetados y reindexación asíncrona (RF4.2–RF4.3), auditoría de transferencias (RF5.4), recomendaciones (RF6.1) y correo de respaldo (RF6.3).
+
+No se deben dar por comprometidas funciones no descritas en los requisitos aprobados. Integraciones externas, aplicación móvil nativa, pagos/multas y migración de datos heredados no tienen alcance definido en la documentación actual.
+
+## 3. Decisiones pendientes antes de cerrar alcance
+
+Resolver y registrar estas decisiones en los requisitos y las historias afectadas:
+
+1. **Política de circulación:** duración del préstamo, límite de renovaciones, cálculo de suspensión/multas, elegibilidad y tratamiento de festivos.
+2. **Reservas:** alcance de la cola (obra o manifestación), sede de recogida, vencimiento de asignación, cancelación y comportamiento si hay varios ejemplares o solicitudes simultáneas.
+3. **Transferencias:** quién puede solicitarlas/aprobarlas, plazo logístico, definición de transferencia vencida y quién puede declarar una pérdida.
+4. **Permisos y sedes:** matriz explícita de acciones por rol y reglas para Admin, Bibliotecario de Red y personal asociado a una sede.
+5. **Autenticación:** RF3.1 menciona Sanctum/JWT; elegir un único mecanismo para el contrato de primera entrega.
+6. **Disponibilidad:** definir qué estados cuentan como disponibles, prestados, reservados o en tránsito y cuándo se suprimen las sedes con cero.
+7. **Rendimiento:** para RNF1.x y RNF4.2, definir dataset, entorno, carga, duración y fuente de medición antes de tratarlos como criterios de aceptación.
+8. **Eliminación de sedes y datos:** decidir si las operaciones son borrado físico o desactivación cuando existen referencias históricas.
+
+## 4. Definition of Ready (DoR)
+
+Una historia está lista para desarrollo cuando:
+
+- Tiene un identificador, actor, necesidad y resultado de negocio.
+- Está dentro del alcance acordado y enlaza RF/RNF y escenarios Gherkin relacionados.
+- Sus términos, reglas y estados están definidos; no quedan decisiones que cambien el comportamiento esperado.
+- Incluye criterios de aceptación observables, con al menos un flujo válido y los rechazos o límites relevantes.
+- Se conocen permisos, validaciones, errores esperados y efectos secundarios (persistencia, eventos y notificaciones).
+- Se identifican dependencias, datos de prueba, contratos API/UI y restricciones de privacidad aplicables.
+- El equipo puede estimar y completar la historia sin dividir decisiones esenciales durante la implementación.
+
+## 5. Definition of Done (DoD)
+
+Una historia está terminada cuando:
+
+- Cumple todos sus criterios de aceptación en el entorno acordado.
+- Incluye pruebas automatizadas proporcionales al cambio: dominio/servicio, API o integración y UI cuando corresponda.
+- Se cubren los casos negativos y de límites identificados en la historia; las pruebas pasan localmente y en CI.
+- Se respetan permisos, aislamiento por sede, integridad de datos y atomicidad donde apliquen.
+- Los contratos OpenAPI, requisitos, historias y guía de uso se actualizan si cambió el comportamiento.
+- No quedan errores conocidos que bloqueen el flujo ni fallos silenciados; los errores esperados tienen respuesta observable.
+- La revisión de código está aprobada y el cambio puede desplegarse siguiendo las instrucciones documentadas.
+- Se adjunta evidencia verificable (resultado de pruebas o pasos de aceptación); no se marca como completo solo por existir código.
+
+## 6. Casos de prueba
+
+Los casos de aceptación y la estrategia de ejecución se mantienen en el documento independiente de [casos de prueba](test-cases.md). Son propuestas pendientes de vincular a pruebas automatizadas; su presencia en la documentación no implica que estén implementados.

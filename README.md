@@ -9,6 +9,8 @@
 
 **Folium** es un Sistema Integrado de Gestión Bibliotecaria (SIGB) para redes multi-sede. Administra colecciones físicas y digitales mediante el modelo bibliográfico **IFLA LRM / FRBR (WEMI)**, optimiza la circulación interbibliotecaria y ofrece un catálogo público (OPAC) inteligente con recomendaciones y búsquedas de alta velocidad.
 
+> El README describe el producto objetivo, no un inventario de funcionalidades ya entregadas. Consulta el [alcance y criterios de aceptación](docs/scope-and-acceptance.md) para distinguir la línea base propuesta, las decisiones pendientes y los casos de prueba aún por implementar.
+
 ---
 
 ## 🏛️ Principios Arquitectónicos
@@ -41,8 +43,8 @@ Para elevar la complejidad del sistema a un escenario realista de una red biblio
 
 ## 🛠️ Stack Tecnológico
 
-- **Backend:** PHP 8.x + Laravel 11 (Clean DDD Architecture) + Sanctum + Laravel Reverb (WebSockets) + Redis
-- **Buscador:** Meilisearch (vía `SearcherInterface` / `MeilisearchSearcher`)
+- **Backend:** PHP 8.2+ + Laravel 12 + Sanctum (dependencias declaradas en `backend/composer.json`)
+- **Buscador y tiempo real:** Meilisearch, Laravel Reverb y Redis aparecen en los requisitos de producto, pero deben verificarse como integraciones antes de considerarlos disponibles en la entrega actual.
 - **Frontend:** Vue.js 3 (Composition API) + Pinia + Vue Router + Tailwind CSS (`folium.*` Design Tokens)
 - **Base de Datos:** MySQL 8.0 (`works`, `expressions`, `manifestations`, `items`, `branches`, `languages`, `roles`, `users`, `loans`, `reservations`, `transfer_requests`)
 
