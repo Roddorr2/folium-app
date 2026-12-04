@@ -203,6 +203,42 @@ components:
         branch:
           $ref: '#/components/schemas/BranchSummary'
 
+    LoanResource:
+      type: object
+      required: [id, item_id, barcode, user_id, due_date, item_status]
+      properties:
+        id:
+          type: integer
+          example: 1
+        item_id:
+          type: integer
+          example: 3
+        barcode:
+          type: [string, "null"]
+          example: CAS-N1
+        user_id:
+          type: integer
+          example: 6
+        checkout_branch_id:
+          type: [integer, "null"]
+          example: 1
+        due_date:
+          type: string
+          format: date
+          example: "2026-12-17"
+        returned_at:
+          type: [string, "null"]
+          format: date-time
+          example: null
+        item_status:
+          type: string
+          enum: [available, loaned, reserved, in_transit, lost]
+          example: loaned
+        created_at:
+          type: [string, "null"]
+          format: date-time
+          example: "2026-12-03T13:15:00+00:00"
+
     ManifestationResource:
       type: object
       required: [id, expression_id, format]
@@ -847,6 +883,7 @@ paths:
     post:
       tags: [Circulación e ILL]
       summary: Registrar préstamo físico de ejemplar
+      description: "Registra un préstamo de forma atómica (RF2.1 / RF2.2 / US3-01), valida rol y sede del bibliotecario, elegibilidad del lector y cambia el estado del ejemplar a loaned."
       operationId: createLoan
       security:
         - bearerAuth: []
@@ -860,13 +897,77 @@ paths:
               properties:
                 barcode:
                   type: string
+                  maxLength: 255
                   example: CAS-N1
                 user_id:
-                  type: string
-                  example: "40112233"
+                  type: integer
+                  minimum: 1
+                  example: 6
       responses:
-        '200':
-          description: Préstamo procesado
+        '201':
+          description: Préstamo registrado exitosamente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: created
+                  message:
+                    type: string
+                    example: Préstamo registrado exitosamente
+                  data:
+                    $ref: '#/components/schemas/LoanResource'
+        '401':
+          description: No autenticado (token Sanctum faltante o inválido)
+        '403':
+          description: Rol sin permiso de circulación o ejemplar fuera de la sede asignada al bibliotecario
+        '404':
+          description: Ejemplar o usuario lector no encontrado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: error
+                  code:
+                    type: string
+                    example: resource_not_found
+                  message:
+                    type: string
+        '409':
+          description: Ejemplar no disponible para préstamo o conflicto de concurrencia
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: error
+                  code:
+                    type: string
+                    example: item_not_available
+                  message:
+                    type: string
+        '422':
+          description: Error de validación o usuario no elegible (suspendido o límite de préstamos activos alcanzado)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: error
+                  code:
+                    type: string
+                    example: borrower_ineligible
+                  message:
+                    type: string
 
   /transfers:
     post:

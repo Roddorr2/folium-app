@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BranchController;
+use App\Http\Controllers\LoanController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\WorkController;
 use App\Models\Language;
@@ -54,7 +55,7 @@ Route::prefix('v1')->group(function () {
         Route::delete('/users/{id}', [UserController::class, 'destroy']);
         Route::get('/roles', [UserController::class, 'roles']);
 
-        Route::post('/loans', fn () => response()->json(['status' => 'created', 'message' => 'Préstamo procesado']));
+        Route::post('/loans', [LoanController::class, 'store']);
         Route::post('/transfers', fn () => response()->json(['status' => 'created', 'message' => 'Transferencia iniciada']));
     });
 });

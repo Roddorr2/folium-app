@@ -8,9 +8,15 @@ use DateTimeInterface;
 
 interface CirculationRepositoryInterface
 {
+    public function transaction(callable $callback): mixed;
+
     public function findItemByBarcode(string $barcode): ?array;
 
+    public function findItemByBarcodeForUpdate(string $barcode): ?array;
+
     public function findItemById(string|int $itemId): ?array;
+
+    public function findBorrowerById(string|int $userId): ?array;
 
     public function findLoanById(string|int $loanId): ?array;
 
@@ -21,6 +27,8 @@ interface CirculationRepositoryInterface
     public function markReturned(string|int $loanId, DateTimeInterface $returnedAt): bool;
 
     public function updateItemStatus(string|int $itemId, string $status): bool;
+
+    public function transitionItemStatusFrom(string|int $itemId, string $expectedCurrentStatus, string $newStatus): bool;
 
     public function createRepatriationTransfer(array $transferData): array;
 

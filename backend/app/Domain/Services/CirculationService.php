@@ -5,49 +5,94 @@ declare(strict_types=1);
 namespace App\Domain\Services;
 
 use App\Domain\Contracts\CirculationRepositoryInterface;
+use App\Domain\Exceptions\BorrowerIneligibleException;
+use App\Domain\Exceptions\CirculationResourceNotFoundException;
+use App\Domain\Exceptions\ItemNotAvailableException;
 use DateTimeImmutable;
 use DomainException;
-use Illuminate\Support\Facades\DB;
 
 class CirculationService
 {
-    private const MAX_ACTIVE_LOANS = 5;
+    public const DEFAULT_MAX_ACTIVE_LOANS = 5;
 
-    private const LOAN_DAYS_DEFAULT = 14;
+    public const DEFAULT_LOAN_DAYS = 14;
 
     public function __construct(
-        private CirculationRepositoryInterface $repository
+        private CirculationRepositoryInterface $repository,
+        private int $maxActiveLoans = self::DEFAULT_MAX_ACTIVE_LOANS,
+        private int $defaultLoanDays = self::DEFAULT_LOAN_DAYS
     ) {}
 
     /**
-     * Create a new checkout loan for an item.
+     * Create a new checkout loan for an item (RF2.1 / RF2.2 / US3-01).
+     *
+     * @param  (callable(int|string): void)|null  $authorizeBranch
      */
-    public function issueLoan(string $barcode, string|int $userId): array
+    public function issueLoan(string $barcode, string|int $userId, ?callable $authorizeBranch = null, ?DateTimeImmutable $now = null): array
     {
-        return DB::transaction(function () use ($barcode, $userId) {
-            $item = $this->repository->findItemByBarcode($barcode);
+        $issuedAt = $now ?? new DateTimeImmutable;
+
+        return $this->repository->transaction(function () use ($barcode, $userId, $authorizeBranch, $issuedAt): array {
+            $item = $this->repository->findItemByBarcodeForUpdate($barcode);
             if (! $item) {
-                throw new DomainException("El ejemplar con código de barras {$barcode} no existe.");
+                throw new CirculationResourceNotFoundException("El ejemplar con código de barras {$barcode} no existe.");
             }
 
-            if (($item['status'] ?? '') !== 'available') {
-                throw new DomainException("El ejemplar no se encuentra disponible para préstamo (Estado: {$item['status']}).");
+            $checkoutBranchId = $item['current_branch_id'] ?? $item['home_branch_id'] ?? null;
+            if ($authorizeBranch !== null && $checkoutBranchId !== null) {
+                $authorizeBranch($checkoutBranchId);
+            }
+
+            $currentStatus = (string) ($item['status'] ?? '');
+            if ($currentStatus !== 'available') {
+                throw new ItemNotAvailableException("El ejemplar no se encuentra disponible para préstamo (Estado: {$currentStatus}).");
+            }
+
+            $borrower = $this->repository->findBorrowerById($userId);
+            if (! $borrower) {
+                throw new CirculationResourceNotFoundException("El usuario ID {$userId} no existe.");
+            }
+
+            $suspendedUntilRaw = $borrower['suspended_until'] ?? null;
+            if ($suspendedUntilRaw !== null && $suspendedUntilRaw !== '') {
+                $suspendedUntil = $suspendedUntilRaw instanceof DateTimeImmutable
+                    ? $suspendedUntilRaw
+                    : new DateTimeImmutable((string) $suspendedUntilRaw);
+
+                if ($suspendedUntil > $issuedAt) {
+                    throw new BorrowerIneligibleException(
+                        'El usuario se encuentra suspendido hasta '.$suspendedUntil->format('Y-m-d').' y no puede recibir préstamos.'
+                    );
+                }
             }
 
             $activeLoansCount = $this->repository->countUserActiveLoans($userId);
-            if ($activeLoansCount >= self::MAX_ACTIVE_LOANS) {
-                throw new DomainException('El usuario ha alcanzado el límite máximo de '.self::MAX_ACTIVE_LOANS.' préstamos activos.');
+            if ($activeLoansCount >= $this->maxActiveLoans) {
+                throw new BorrowerIneligibleException(
+                    'El usuario ha alcanzado el límite máximo de '.$this->maxActiveLoans.' préstamos activos.'
+                );
             }
 
-            $now = new DateTimeImmutable;
-            $dueDate = $now->modify('+'.self::LOAN_DAYS_DEFAULT.' days');
+            $transitioned = $this->repository->transitionItemStatusFrom($item['id'], 'available', 'loaned');
+            if (! $transitioned) {
+                throw new ItemNotAvailableException(
+                    "El ejemplar con código de barras {$barcode} ya no se encuentra disponible para préstamo."
+                );
+            }
 
-            return $this->repository->createLoan([
+            $dueDate = $issuedAt->modify('+'.$this->defaultLoanDays.' days');
+
+            $loan = $this->repository->createLoan([
                 'item_id' => $item['id'],
-                'user_id' => $userId,
-                'issued_at' => $now->format('Y-m-d H:i:s'),
+                'user_id' => $borrower['id'],
+                'checkout_branch_id' => $checkoutBranchId,
                 'due_date' => $dueDate->format('Y-m-d'),
-                'status' => 'active',
+                'returned_at' => null,
+            ]);
+
+            return array_merge($loan, [
+                'barcode' => $item['barcode'] ?? $barcode,
+                'item_status' => 'loaned',
             ]);
         });
     }
@@ -57,7 +102,7 @@ class CirculationService
      */
     public function returnLoan(string|int $loanId, string|int|null $receivingBranchId = null): array
     {
-        return DB::transaction(function () use ($loanId, $receivingBranchId) {
+        return $this->repository->transaction(function () use ($loanId, $receivingBranchId): array {
             $now = new DateTimeImmutable;
 
             $loan = $this->repository->findLoanById($loanId);

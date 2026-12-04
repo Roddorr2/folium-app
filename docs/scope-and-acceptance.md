@@ -32,7 +32,7 @@ No se deben dar por comprometidas funciones no descritas en los requisitos aprob
 
 Resolver y registrar estas decisiones en los requisitos y las historias afectadas:
 
-1. **Política de circulación:** duración del préstamo, límite de renovaciones, cálculo de suspensión/multas, elegibilidad y tratamiento de festivos.
+1. **Política de circulación:** línea base confirmada para `RF2.1`/`RF2.2` en `POST /api/v1/loans`: duración por defecto de **14 días calendario**, límite de **5 préstamos activos** (configurables vía `backend/config/circulation.php`), identificación de lector por `user_id` entero y bloqueo por suspensión activa mediante `users.suspended_until`. Pendiente por definir: límite de renovaciones (`RF2.3`), cálculo automático de suspensión/multas en devolución (`US3-03`) y tratamiento de festivos.
 2. **Reservas:** alcance de la cola (obra o manifestación), sede de recogida, vencimiento de asignación, cancelación y comportamiento si hay varios ejemplares o solicitudes simultáneas.
 3. **Transferencias:** quién puede solicitarlas/aprobarlas, plazo logístico, definición de transferencia vencida y quién puede declarar una pérdida.
 4. **Permisos y sedes:** matriz explícita de acciones por rol y reglas para Admin, Bibliotecario de Red y personal asociado a una sede.

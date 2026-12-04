@@ -21,6 +21,7 @@ class User extends Authenticatable
         'role_id',
         'branch_id',
         'dni',
+        'suspended_until',
     ];
 
     protected $appends = ['role_name'];
@@ -79,6 +80,11 @@ class User extends Authenticatable
         return in_array($this->role?->name, $rolesArray, true);
     }
 
+    public function isSuspended(): bool
+    {
+        return $this->suspended_until !== null && $this->suspended_until->isFuture();
+    }
+
     protected $hidden = [
         'password',
         'remember_token',
@@ -89,6 +95,7 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'password' => 'hashed',
+            'suspended_until' => 'datetime',
         ];
     }
 }
