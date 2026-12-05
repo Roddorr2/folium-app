@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Branch;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Gate;
 
 class BranchController extends Controller
 {
@@ -46,7 +47,7 @@ class BranchController extends Controller
      */
     public function store(Request $request): JsonResponse
     {
-        \Illuminate\Support\Facades\Gate::authorize('create', Branch::class);
+        Gate::authorize('create', Branch::class);
 
         $validated = $request->validate([
             'name' => 'required|string|max:255',
@@ -78,7 +79,7 @@ class BranchController extends Controller
             ], 404);
         }
 
-        \Illuminate\Support\Facades\Gate::authorize('update', $branch);
+        Gate::authorize('update', $branch);
 
         $validated = $request->validate([
             'name' => 'sometimes|required|string|max:255',
@@ -110,7 +111,7 @@ class BranchController extends Controller
             ], 404);
         }
 
-        \Illuminate\Support\Facades\Gate::authorize('delete', $branch);
+        Gate::authorize('delete', $branch);
 
         if ($branch->items()->count() > 0) {
             return response()->json([

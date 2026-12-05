@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Http\Resources\RoleResource;
+use App\Http\Resources\UserResource;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
@@ -24,7 +26,7 @@ class UserController extends Controller
 
         return response()->json([
             'status' => 'success',
-            'data' => \App\Http\Resources\UserResource::collection($users),
+            'data' => UserResource::collection($users),
         ]);
     }
 
@@ -37,7 +39,7 @@ class UserController extends Controller
 
         return response()->json([
             'status' => 'success',
-            'data' => \App\Http\Resources\RoleResource::collection($roles),
+            'data' => RoleResource::collection($roles),
         ]);
     }
 
@@ -81,7 +83,7 @@ class UserController extends Controller
         return response()->json([
             'status' => 'created',
             'message' => 'Usuario registrado exitosamente',
-            'data' => new \App\Http\Resources\UserResource($user),
+            'data' => new UserResource($user),
         ], 201);
     }
 
@@ -143,7 +145,7 @@ class UserController extends Controller
         return response()->json([
             'status' => 'updated',
             'message' => 'Usuario actualizado correctamente',
-            'data' => new \App\Http\Resources\UserResource($user),
+            'data' => new UserResource($user),
         ]);
     }
 

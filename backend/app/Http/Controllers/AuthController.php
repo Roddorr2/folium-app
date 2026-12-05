@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Http\Resources\UserResource;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -34,7 +35,7 @@ class AuthController extends Controller
         return response()->json([
             'status' => 'success',
             'token' => $token,
-            'user' => new \App\Http\Resources\UserResource($user),
+            'user' => new UserResource($user),
         ]);
     }
 
@@ -47,7 +48,7 @@ class AuthController extends Controller
 
         return response()->json([
             'status' => 'success',
-            'user' => new \App\Http\Resources\UserResource($user),
+            'user' => new UserResource($user),
         ]);
     }
 

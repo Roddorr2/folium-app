@@ -43,7 +43,7 @@ Para elevar la complejidad del sistema a un escenario realista de una red biblio
 
 ## 🛠️ Stack Tecnológico
 
-- **Backend:** PHP 8.2+ + Laravel 12 + Sanctum (dependencias declaradas en `backend/composer.json`)
+- **Backend:** PHP 8.3 + Laravel 12 + Sanctum (dependencias declaradas en `backend/composer.json`)
 - **Buscador y tiempo real:** Meilisearch, Laravel Reverb y Redis aparecen en los requisitos de producto, pero deben verificarse como integraciones antes de considerarlos disponibles en la entrega actual.
 - **Frontend:** Vue.js 3 (Composition API) + Pinia + Vue Router + Tailwind CSS (`folium.*` Design Tokens)
 - **Base de Datos:** MySQL 8.0 (`works`, `expressions`, `manifestations`, `items`, `branches`, `languages`, `roles`, `users`, `loans`, `reservations`, `transfer_requests`)

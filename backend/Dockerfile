@@ -1,7 +1,7 @@
 # ==============================================================================
-# Folium SIGB Backend — Dockerfile (PHP 8.4 + Laravel 12 API)
+# Folium SIGB Backend — Dockerfile (PHP 8.3 + Laravel 12 API)
 # ==============================================================================
-FROM php:8.4-cli-alpine
+FROM php:8.3-cli-alpine
 
 # Install system dependencies & PHP extensions required by Laravel & MySQL/SQLite
 RUN apk add --no-cache \
