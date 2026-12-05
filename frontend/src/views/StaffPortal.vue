@@ -191,17 +191,21 @@
           <ArrowUpRight class="w-4 h-4 text-[#2D5A3F] shrink-0" />
           <span>Registrar Préstamo Físico</span>
         </h3>
-        <p class="text-xs text-[#4A584E] leading-relaxed">Escanea o ingresa el código del usuario y el código de barras del ejemplar.</p>
+        <p class="text-xs text-[#4A584E] leading-relaxed">Escanea o ingresa el código de barras del ejemplar y el ID numérico del usuario lector.</p>
 
         <form novalidate @submit.prevent="submitLoan" class="space-y-4 pt-1 sm:pt-2">
           <div class="space-y-1.5">
-            <label class="block text-xs font-semibold text-[#1C241E]">Código de barras del ejemplar *</label>
+            <label for="loan-barcode" class="block text-xs font-semibold text-[#1C241E]">Código de barras del ejemplar *</label>
             <input 
+              id="loan-barcode"
               :value="loanForm.barcode" 
               @input="loanForm.barcode = sanitizeString($event.target.value); loanTouched.barcode = true"
               @blur="loanTouched.barcode = true"
               type="text" 
-              placeholder="Ej. FOL-83920-3" 
+              aria-required="true"
+              :aria-invalid="!!(loanErrors.barcode && loanTouched.barcode)"
+              :aria-describedby="loanErrors.barcode && loanTouched.barcode ? 'loan-barcode-error' : undefined"
+              placeholder="Ej. CAS-N1" 
               :class="[
                 'w-full px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-xl bg-[#FBF9F4] border text-[#1C241E] text-sm sm:text-xs font-mono transition-all focus:outline-none placeholder:text-[#7D8D81] placeholder:font-sans placeholder:text-xs',
                 loanErrors.barcode && loanTouched.barcode 
@@ -209,19 +213,24 @@
                   : 'border-[#E2DCCF] focus:ring-2 focus:ring-[#2D5A3F]/20 focus:border-[#2D5A3F]'
               ]"
             />
-            <span v-if="loanErrors.barcode && loanTouched.barcode" class="text-[#8C433E] text-[11px] font-medium block animate-in fade-in duration-150">
+            <span v-if="loanErrors.barcode && loanTouched.barcode" id="loan-barcode-error" role="alert" class="text-[#8C433E] text-[11px] font-medium block animate-in fade-in duration-150">
               {{ loanErrors.barcode }}
             </span>
           </div>
 
           <div class="space-y-1.5">
-            <label class="block text-xs font-semibold text-[#1C241E]">Código o DNI del usuario *</label>
+            <label for="loan-user-id" class="block text-xs font-semibold text-[#1C241E]">ID del usuario lector *</label>
             <input 
+              id="loan-user-id"
               :value="loanForm.userId" 
               @input="loanForm.userId = sanitizeString($event.target.value); loanTouched.userId = true"
               @blur="loanTouched.userId = true"
               type="text" 
-              placeholder="Ej. 70123456" 
+              inputmode="numeric"
+              aria-required="true"
+              :aria-invalid="!!(loanErrors.userId && loanTouched.userId)"
+              :aria-describedby="loanErrors.userId && loanTouched.userId ? 'loan-user-id-error' : undefined"
+              placeholder="Ej. 6" 
               :class="[
                 'w-full px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-xl bg-[#FBF9F4] border text-[#1C241E] text-sm sm:text-xs font-mono transition-all focus:outline-none placeholder:text-[#7D8D81] placeholder:font-sans placeholder:text-xs',
                 loanErrors.userId && loanTouched.userId 
@@ -229,7 +238,7 @@
                   : 'border-[#E2DCCF] focus:ring-2 focus:ring-[#2D5A3F]/20 focus:border-[#2D5A3F]'
               ]"
             />
-            <span v-if="loanErrors.userId && loanTouched.userId" class="text-[#8C433E] text-[11px] font-medium block animate-in fade-in duration-150">
+            <span v-if="loanErrors.userId && loanTouched.userId" id="loan-user-id-error" role="alert" class="text-[#8C433E] text-[11px] font-medium block animate-in fade-in duration-150">
               {{ loanErrors.userId }}
             </span>
           </div>
@@ -472,7 +481,9 @@ const loanErrors = computed(() => {
     errs.barcode = 'El código de barras del ejemplar es requerido.';
   }
   if (!cleanUserId) {
-    errs.userId = 'El DNI o código del usuario es requerido.';
+    errs.userId = 'El ID del usuario lector es requerido.';
+  } else if (!/^[1-9]\d*$/.test(cleanUserId)) {
+    errs.userId = 'Ingresa un ID numérico entero positivo (ej. 6).';
   }
   return errs;
 });
@@ -505,26 +516,30 @@ const returnErrors = computed(() => {
 
 const isReturnValid = computed(() => Object.keys(returnErrors.value).length === 0);
 
-const submitLoan = async () => {
+const submitLoan = () => {
   loanTouched.barcode = true;
   loanTouched.userId = true;
 
-  if (!isLoanValid.value) return;
+  if (!isLoanValid.value || isSubmittingLoan.value) return;
 
   isSubmittingLoan.value = true;
-  try {
-    emit('processLoan', { 
-      barcode: sanitizeString(loanForm.value.barcode).trim(), 
-      userId: sanitizeString(loanForm.value.userId).trim() 
-    });
-    loanForm.value = { barcode: '', userId: '' };
-    loanTouched.barcode = false;
-    loanTouched.userId = false;
-  } finally {
-    setTimeout(() => {
-      isSubmittingLoan.value = false;
-    }, 400);
-  }
+  let doneCalled = false;
+  const finish = () => {
+    if (doneCalled) return;
+    doneCalled = true;
+    isSubmittingLoan.value = false;
+  };
+
+  emit('processLoan', {
+    barcode: sanitizeString(loanForm.value.barcode).trim(),
+    userId: Number(sanitizeString(loanForm.value.userId).trim()),
+    onSuccess: () => {
+      loanForm.value = { barcode: '', userId: '' };
+      loanTouched.barcode = false;
+      loanTouched.userId = false;
+    },
+    onDone: finish
+  });
 };
 
 const submitReturn = async () => {

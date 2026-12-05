@@ -497,27 +497,35 @@ const handleDeleteWork = async (workId) => {
   }
 };
 
-const handleProcessLoan = async ({ barcode, userId }) => {
+const handleProcessLoan = async ({ barcode, userId, onSuccess, onDone }) => {
   try {
-    await apiService.createLoan({
-      item_barcode: barcode,
-      user_identifier: userId,
-      branch_id: currentBranchId.value
+    const res = await apiService.createLoan({
+      barcode,
+      user_id: Number(userId)
     });
+    const dueDate = res?.data?.due_date;
     addToast({
       title: 'Préstamo Registrado',
-      message: `El ejemplar ${barcode} ha sido prestado exitosamente.`,
+      message: dueDate
+        ? `El ejemplar ${barcode} ha sido prestado exitosamente (vence el ${dueDate}).`
+        : `El ejemplar ${barcode} ha sido prestado exitosamente.`,
       type: 'success',
       tag: 'Circulación'
     });
+    onSuccess?.();
     await loadWorksFromApi();
   } catch (err) {
+    const validationErrors = err?.data?.errors
+      ? Object.values(err.data.errors).flat()[0]
+      : null;
     addToast({
       title: 'Error de Circulación',
-      message: err.data?.message || err.message || 'No fue posible registrar el préstamo.',
+      message: err?.data?.message || validationErrors || err?.message || 'No fue posible registrar el préstamo.',
       type: 'error',
       tag: 'Circulación'
     });
+  } finally {
+    onDone?.();
   }
 };
 
