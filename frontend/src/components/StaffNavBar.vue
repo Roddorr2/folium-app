@@ -2,8 +2,9 @@
   <nav aria-label="Navegación de módulos de personal" class="paper-card p-1.5 sm:p-3 rounded-2xl border border-[#E3DAC9] flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3 shadow-xs">
     <!-- Left Module Selector / Tabs with hidden scrollbar and responsive labels -->
     <div class="flex items-center gap-1.5 sm:gap-2 overflow-x-auto max-w-full py-1 w-full md:w-auto flex-1 no-scrollbar" role="tablist" aria-label="Módulos del portal de empleados">
-      <!-- Operational Tools -->
+      <!-- Operational Tools (RBAC Scoped) -->
       <button 
+        v-if="canAccess(['admin', 'cataloger'])"
         type="button"
         role="tab"
         :aria-selected="activeModule === 'cataloging'"
@@ -18,6 +19,7 @@
       </button>
 
       <button 
+        v-if="canAccess(['admin', 'librarian', 'network_librarian'])"
         type="button"
         role="tab"
         :aria-selected="activeModule === 'circulation'"
@@ -32,6 +34,7 @@
       </button>
 
       <button 
+        v-if="canAccess(['admin', 'network_librarian'])"
         type="button"
         role="tab"
         :aria-selected="activeModule === 'transfers'"
@@ -102,5 +105,5 @@ defineProps({
 
 defineEmits(['select-module']);
 
-const { currentUser, userRole, userRoleShortLabel, userInitials } = useAuth();
+const { currentUser, userRole, userRoleShortLabel, userInitials, canAccess } = useAuth();
 </script>

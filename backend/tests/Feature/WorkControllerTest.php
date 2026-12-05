@@ -110,19 +110,40 @@ class WorkControllerTest extends TestCase
     }
 
     #[Test]
-    public function reader_is_forbidden_from_creating_or_deleting_works(): void
+    public function reader_is_forbidden_from_creating_updating_or_deleting_works(): void
     {
         $reader = User::whereHas('role', fn ($q) => $q->where('name', 'reader'))->firstOrFail();
+        $work = Work::firstOrFail();
+        $originalTitle = $work->title;
         Sanctum::actingAs($reader);
 
-        $createRes = $this->postJson('/api/v1/works', [
-            'title' => 'Obra No Autorizada',
-        ]);
-        $createRes->assertStatus(403);
+        $this->postJson('/api/v1/works', ['title' => 'Obra No Autorizada'])->assertStatus(403);
+        $this->putJson("/api/v1/works/{$work->id}", ['title' => 'Modificada por Lector'])->assertStatus(403);
+        $this->patchJson("/api/v1/works/{$work->id}", ['title' => 'Parcheada por Lector'])->assertStatus(403);
+        $this->deleteJson("/api/v1/works/{$work->id}")->assertStatus(403);
 
+        // Non-existent work ID also returns 403 (prevents resource enumeration)
+        $this->putJson('/api/v1/works/999999', ['title' => 'Probe'])->assertStatus(403);
+        $this->deleteJson('/api/v1/works/999999')->assertStatus(403);
+
+        $this->assertDatabaseHas('works', ['id' => $work->id, 'title' => $originalTitle]);
+    }
+
+    #[Test]
+    public function non_cataloger_staff_roles_cannot_mutate_works(): void
+    {
+        $librarian = User::whereHas('role', fn ($q) => $q->where('name', 'librarian'))->firstOrFail();
+        $networkLibrarian = User::whereHas('role', fn ($q) => $q->where('name', 'network_librarian'))->firstOrFail();
         $work = Work::firstOrFail();
-        $deleteRes = $this->deleteJson("/api/v1/works/{$work->id}");
-        $deleteRes->assertStatus(403);
+
+        foreach ([$librarian, $networkLibrarian] as $actor) {
+            Sanctum::actingAs($actor);
+
+            $this->postJson('/api/v1/works', ['title' => 'No permitido'])->assertStatus(403);
+            $this->putJson("/api/v1/works/{$work->id}", ['title' => 'No permitido'])->assertStatus(403);
+            $this->patchJson("/api/v1/works/{$work->id}", ['title' => 'No permitido'])->assertStatus(403);
+            $this->deleteJson("/api/v1/works/{$work->id}")->assertStatus(403);
+        }
     }
 
     #[Test]

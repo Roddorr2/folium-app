@@ -6,8 +6,8 @@
       @select-module="handleSelectModule"
     />
 
-    <!-- Module 1: Cataloging (WEMI CRUD) -->
-    <section v-if="activeModule === 'cataloging'" class="space-y-6">
+    <!-- Module 1: Cataloging (WEMI CRUD - Admin & Cataloger Only) -->
+    <section v-if="activeModule === 'cataloging' && canManageCatalog" class="space-y-6">
       <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <h3 class="text-base sm:text-lg font-bold font-serif text-[#1C241E]">Módulo de Catalogación Bibliográfica</h3>
         <button @click="$emit('openNewWorkModal')" class="w-full sm:w-auto px-4 py-2.5 sm:py-3 min-h-[44px] rounded-xl bg-[#2D5A3F] hover:bg-[#224430] text-[#F9F6F0] font-bold text-xs shadow-xs flex items-center justify-center gap-2">
@@ -183,8 +183,8 @@
       </div>
     </section>
 
-    <!-- Module 2: Circulation (Loans/Returns) -->
-    <section v-else-if="activeModule === 'circulation'" class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 font-sans">
+    <!-- Module 2: Circulation (Loans/Returns - Admin, Librarian & Network Librarian) -->
+    <section v-else-if="activeModule === 'circulation' && canOperateCirculation" class="grid grid-cols-1 lg:grid-cols-2 gap-4 sm:gap-6 font-sans">
       <!-- Card: Préstamo Físico -->
       <div class="paper-card p-4 sm:p-6 rounded-2xl border border-[#E3DAC9] space-y-4 shadow-xs">
         <h3 class="text-base font-bold font-serif text-[#1C241E] flex items-center gap-2">
@@ -286,8 +286,8 @@
       </div>
     </section>
 
-    <!-- Module 3: Interlibrary Transfers -->
-    <section v-else-if="activeModule === 'transfers'" class="space-y-6">
+    <!-- Module 3: Interlibrary Transfers (Admin & Network Librarian) -->
+    <section v-else-if="activeModule === 'transfers' && canManageTransfers" class="space-y-6">
       <div class="flex items-center justify-between">
         <h3 class="text-base sm:text-lg font-bold font-serif text-[#1C241E]">Solicitudes de Transferencia Interbibliotecaria (ILL)</h3>
       </div>
@@ -297,15 +297,18 @@
       </div>
     </section>
 
-    <!-- Module 4: Network Branches Management -->
-    <section v-else-if="activeModule === 'branches'">
+    <!-- Module 4: Network Branches Management (Admin Only) -->
+    <section v-else-if="activeModule === 'branches' && canManageAdmin">
       <BranchesManagementView />
     </section>
 
-    <!-- Module 5: Users and Permissions Management -->
-    <section v-else-if="activeModule === 'users'">
+    <!-- Module 5: Users and Permissions Management (Admin Only) -->
+    <section v-else-if="activeModule === 'users' && canManageAdmin">
       <UsersManagementView />
     </section>
+
+    <!-- Fallback: Unauthorized Role/Module Access -->
+    <Forbidden403 v-else />
 
     <!-- Confirm Modal for Work Deletion -->
     <ConfirmModal 
@@ -328,7 +331,9 @@ import { Plus, ArrowUpRight, ArrowDownLeft, Pencil, Trash2, BookOpen } from 'luc
 import StaffNavBar from '../components/StaffNavBar.vue';
 import BranchesManagementView from './BranchesManagementView.vue';
 import UsersManagementView from './UsersManagementView.vue';
+import Forbidden403 from './Forbidden403.vue';
 import ConfirmModal from '../components/ConfirmModal.vue';
+import { useAuth } from '../composables/useAuth';
 
 const props = defineProps({
   works: { type: Array, default: () => [] },
@@ -339,7 +344,30 @@ const emit = defineEmits(['openNewWorkModal', 'open-edit-modal', 'delete-work', 
 
 const route = useRoute();
 const router = useRouter();
-const activeModule = ref('cataloging');
+const { canAccess } = useAuth();
+
+const canManageCatalog = computed(() => canAccess(['admin', 'cataloger']));
+const canOperateCirculation = computed(() => canAccess(['admin', 'librarian', 'network_librarian']));
+const canManageTransfers = computed(() => canAccess(['admin', 'network_librarian']));
+const canManageAdmin = computed(() => canAccess(['admin']));
+
+const canAccessModule = (mod) => {
+  if (mod === 'cataloging') return canManageCatalog.value;
+  if (mod === 'circulation') return canOperateCirculation.value;
+  if (mod === 'transfers') return canManageTransfers.value;
+  if (mod === 'branches' || mod === 'users') return canManageAdmin.value;
+  return false;
+};
+
+const resolveDefaultModule = () => {
+  if (canOperateCirculation.value) return 'circulation';
+  if (canManageCatalog.value) return 'cataloging';
+  if (canManageTransfers.value) return 'transfers';
+  if (canManageAdmin.value) return 'branches';
+  return 'forbidden';
+};
+
+const activeModule = ref(resolveDefaultModule());
 
 const isConfirmDeleteOpen = ref(false);
 const workToDelete = ref(null);
@@ -353,40 +381,51 @@ const sanitizeString = (val) => {
 };
 
 const requestDeleteWork = (work) => {
+  if (!canManageCatalog.value) return;
   workToDelete.value = work;
   isConfirmDeleteOpen.value = true;
 };
 
 const handleConfirmDeleteWork = () => {
-  if (!workToDelete.value) return;
+  if (!canManageCatalog.value || !workToDelete.value) return;
   emit('delete-work', workToDelete.value.id);
   isConfirmDeleteOpen.value = false;
   workToDelete.value = null;
 };
 
 const syncModuleFromRoute = () => {
+  let requested = resolveDefaultModule();
   if (route.path === '/admin/branches') {
-    activeModule.value = 'branches';
+    requested = 'branches';
   } else if (route.path === '/admin/users') {
-    activeModule.value = 'users';
+    requested = 'users';
   } else if (route.path === '/transfers') {
-    activeModule.value = 'transfers';
+    requested = 'transfers';
   } else if (route.path === '/catalog/manage' || route.path === '/catalog') {
-    activeModule.value = 'cataloging';
-  } else if (route.path === '/staff' || route.path === '/circulation') {
-    activeModule.value = 'circulation';
+    requested = 'cataloging';
+  } else if (route.path === '/circulation') {
+    requested = 'circulation';
+  } else if (route.path === '/staff') {
+    requested = resolveDefaultModule();
   }
+
+  activeModule.value = canAccessModule(requested) ? requested : 'forbidden';
 };
 
 onMounted(() => {
   syncModuleFromRoute();
 });
 
-watch(() => route.path, () => {
+watch([() => route.path, canManageCatalog, canOperateCirculation, canManageTransfers, canManageAdmin], () => {
   syncModuleFromRoute();
 });
 
 const handleSelectModule = (mod) => {
+  if (!canAccessModule(mod)) {
+    activeModule.value = 'forbidden';
+    router.push('/403');
+    return;
+  }
   activeModule.value = mod;
   if (mod === 'branches') {
     router.push('/admin/branches');
@@ -397,7 +436,7 @@ const handleSelectModule = (mod) => {
   } else if (mod === 'cataloging') {
     router.push('/catalog/manage');
   } else if (mod === 'circulation') {
-    router.push('/staff');
+    router.push('/circulation');
   }
 };
 

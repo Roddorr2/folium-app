@@ -24,8 +24,8 @@
         </button>
       </div>
 
-      <!-- Zona Central: Toggle de Portales (Lectores / Personal) - Visible en Desktop/Tablet -->
-      <div v-if="currentUser" class="hidden md:flex items-center justify-center flex-1">
+      <!-- Zona Central: Toggle de Portales (Lectores / Personal) - Solo para roles de personal -->
+      <div v-if="currentUser && canAccessStaff" class="hidden md:flex items-center justify-center flex-1">
         <nav 
           aria-label="Navegación principal de portales" 
           class="inline-flex items-center justify-center gap-0.5 bg-[#EAE4D7]/80 p-0.5 rounded-lg border border-[#E2DAC8] text-xs font-medium shrink-0"
@@ -116,8 +116,8 @@
 
     </div>
 
-    <!-- Mobile Sub-bar: Solo si la pantalla es < md y hay usuario autenticado -->
-    <div v-if="currentUser" class="flex md:hidden justify-center pt-2 pb-0.5 border-t border-[#E8E1D1]/60 mt-2">
+    <!-- Mobile Sub-bar: Solo si la pantalla es < md y el usuario tiene rol de personal -->
+    <div v-if="currentUser && canAccessStaff" class="flex md:hidden justify-center pt-2 pb-0.5 border-t border-[#E8E1D1]/60 mt-2">
       <nav 
         aria-label="Navegación móvil de portales" 
         class="inline-flex items-center justify-center gap-0.5 bg-[#EAE4D7]/80 p-0.5 rounded-lg border border-[#E2DAC8] text-xs font-medium w-full max-w-xs"
@@ -157,7 +157,8 @@ const props = defineProps({
   branches: { type: Array, required: true },
   currentBranchId: { type: Number, required: true },
   activePortal: { type: String, default: 'reader' },
-  currentUser: { type: Object, default: null }
+  currentUser: { type: Object, default: null },
+  canAccessStaff: { type: Boolean, default: false }
 });
 
 defineEmits(['change-branch', 'navigate', 'open-login', 'logout']);

@@ -207,6 +207,8 @@ class WorkController extends Controller
      */
     public function update(Request $request, string|int $id): JsonResponse
     {
+        Gate::authorize('manage-catalog');
+
         $work = Work::find($id);
         if (! $work) {
             return response()->json(['message' => 'Obra no encontrada'], 404);
@@ -293,6 +295,8 @@ class WorkController extends Controller
      */
     public function destroy(string|int $id): JsonResponse
     {
+        Gate::authorize('manage-catalog');
+
         $work = Work::find($id);
         if (! $work) {
             return response()->json(['message' => 'Obra no encontrada'], 404);

@@ -6,6 +6,7 @@
       :current-branch-id="currentBranchId"
       :active-portal="activePortal"
       :current-user="currentUser"
+      :can-access-staff="canAccessStaff"
       @change-branch="handleChangeBranch"
       @navigate="handleNavigate"
       @open-login="isLoginModalOpen = true"
@@ -38,15 +39,18 @@
 
       <!-- Portal 2: Vista de Empleados / Personal (Protegida por Autenticación) -->
       <StaffPortal 
-        v-else-if="activePortal === 'staff'"
+        v-else-if="activePortal === 'staff' && canAccessStaff"
         :works="works"
         :is-loading="isLoadingWorks"
-        @openNewWorkModal="isNewWorkModalOpen = true"
+        @openNewWorkModal="handleOpenNewWorkModal"
         @open-edit-modal="handleOpenEditModal"
         @delete-work="handleDeleteWork"
         @processLoan="handleProcessLoan"
         @processReturn="handleProcessReturn"
       />
+
+      <!-- Portal 3: Acceso Denegado (403 RBAC) -->
+      <Forbidden403 v-else />
     </main>
 
     <!-- Footer -->
@@ -83,16 +87,18 @@
       @confirm-transfer="handleConfirmIllTransfer"
     />
 
-    <!-- New Work Cataloging Modal for Staff -->
+    <!-- New Work Cataloging Modal for Staff (Cataloger / Admin Only) -->
     <NewWorkModal 
+      v-if="canManageCatalog"
       :is-open="isNewWorkModalOpen"
       :branches="branches"
       @close="isNewWorkModalOpen = false"
       @create-work="handleCreateNewWork"
     />
 
-    <!-- Edit Work Cataloging Modal for Staff -->
+    <!-- Edit Work Cataloging Modal for Staff (Cataloger / Admin Only) -->
     <EditWorkModal 
+      v-if="canManageCatalog"
       :is-open="isEditWorkModalOpen"
       :work="editingWork"
       @close="isEditWorkModalOpen = false"
@@ -105,12 +111,13 @@
 </template>
 
 <script setup>
-import { ref, onMounted, watch } from 'vue';
+import { ref, computed, onMounted, watch } from 'vue';
 import { apiService } from './services/api';
 
 import CatalogHeader from './components/CatalogHeader.vue';
 import ReaderPortal from './views/ReaderPortal.vue';
 import StaffPortal from './views/StaffPortal.vue';
+import Forbidden403 from './views/Forbidden403.vue';
 import LoginModal from './components/LoginModal.vue';
 import WemiWorkDetailModal from './components/WemiWorkDetailModal.vue';
 import IllTransferModal from './components/IllTransferModal.vue';
@@ -122,17 +129,37 @@ import { useRouter, useRoute } from 'vue-router';
 import { useAuth } from './composables/useAuth';
 import { useToast } from './composables/useToast';
 
+const STAFF_ROLES = ['admin', 'cataloger', 'librarian', 'network_librarian'];
+const CATALOG_ROLES = ['admin', 'cataloger'];
+
 const router = useRouter();
 const route = useRoute();
-const { currentUser, login: authLogin, logout: authLogout } = useAuth();
+const { currentUser, userRole, canAccess, login: authLogin, logout: authLogout } = useAuth();
 const toast = useToast();
+
+const canAccessStaff = computed(() => canAccess(STAFF_ROLES));
+const canManageCatalog = computed(() => canAccess(CATALOG_ROLES));
+
+const getDefaultStaffRoute = () => {
+  if (userRole.value === 'cataloger') return '/catalog/manage';
+  if (userRole.value === 'network_librarian') return '/staff';
+  return '/staff';
+};
 
 const activePortal = ref('reader');
 
-watch(() => route.path, (newPath) => {
-  if (newPath.startsWith('/staff') || newPath.startsWith('/admin') || newPath.startsWith('/catalog') || newPath.startsWith('/transfers')) {
-    activePortal.value = 'staff';
-  } else if (newPath === '/') {
+watch([() => route.path, canAccessStaff], ([newPath, hasStaffAccess]) => {
+  if (newPath === '/403') {
+    activePortal.value = 'forbidden';
+  } else if (
+    newPath.startsWith('/staff') ||
+    newPath.startsWith('/circulation') ||
+    newPath.startsWith('/admin') ||
+    newPath.startsWith('/catalog') ||
+    newPath.startsWith('/transfers')
+  ) {
+    activePortal.value = hasStaffAccess ? 'staff' : 'forbidden';
+  } else {
     activePortal.value = 'reader';
   }
 }, { immediate: true });
@@ -192,29 +219,54 @@ const normalizeWork = (w) => {
 };
 
 const handleNavigate = (portal) => {
-  if (portal === 'staff' && !currentUser.value) {
-    isLoginModalOpen.value = true;
+  if (portal === 'staff') {
+    if (!currentUser.value) {
+      isLoginModalOpen.value = true;
+      return;
+    }
+    if (!canAccessStaff.value) {
+      addToast({
+        title: 'Acceso Restringido',
+        message: 'Tu perfil de Lector no cuenta con permisos para acceder al área de personal.',
+        type: 'error',
+        tag: 'Seguridad'
+      });
+      activePortal.value = 'reader';
+      router.push('/');
+      return;
+    }
+    activePortal.value = 'staff';
+    router.push(getDefaultStaffRoute());
     return;
   }
-  activePortal.value = portal;
-  if (portal === 'reader') {
-    router.push('/');
-  } else if (portal === 'staff') {
-    router.push('/staff');
-  }
+
+  activePortal.value = 'reader';
+  router.push('/');
 };
 
 const handleLoginSuccess = (payload) => {
   const user = payload.user || payload;
   authLogin(user, payload.token || null);
-  activePortal.value = 'staff';
-  router.push('/staff');
-  addToast({
-    title: 'Sesión Iniciada',
-    message: `Bienvenido(a), ${user.name}. Has accedido al área de personal.`,
-    type: 'success',
-    tag: 'Autenticación'
-  });
+
+  if (canAccessStaff.value) {
+    activePortal.value = 'staff';
+    router.push(getDefaultStaffRoute());
+    addToast({
+      title: 'Sesión Iniciada',
+      message: `Bienvenido(a), ${user.name}. Has accedido al área de personal.`,
+      type: 'success',
+      tag: 'Autenticación'
+    });
+  } else {
+    activePortal.value = 'reader';
+    router.push('/');
+    addToast({
+      title: 'Sesión Iniciada',
+      message: `Bienvenido(a), ${user.name}. Estás navegando en el catálogo público como Lector.`,
+      type: 'info',
+      tag: 'Autenticación'
+    });
+  }
 };
 
 const handleLogout = () => {
@@ -338,7 +390,21 @@ const loadWorksFromApi = async () => {
   }
 };
 
+const handleOpenNewWorkModal = () => {
+  if (!canManageCatalog.value) {
+    addToast({
+      title: 'Acceso Denegado',
+      message: 'Solo personal de catalogación o administración puede registrar obras.',
+      type: 'error',
+      tag: 'Seguridad'
+    });
+    return;
+  }
+  isNewWorkModalOpen.value = true;
+};
+
 const handleCreateNewWork = async (newWorkData) => {
+  if (!canManageCatalog.value) return;
   try {
     const res = await apiService.createWork(newWorkData);
     if (res.data) {
@@ -350,10 +416,10 @@ const handleCreateNewWork = async (newWorkData) => {
         tag: 'Catalogación'
       });
     }
-  } catch {
+  } catch (err) {
     addToast({
       title: 'Error de Catalogación',
-      message: 'No fue posible registrar la obra en la base de datos.',
+      message: err?.data?.message || 'No fue posible registrar la obra en la base de datos.',
       type: 'error',
       tag: 'Catalogación'
     });
@@ -363,11 +429,21 @@ const handleCreateNewWork = async (newWorkData) => {
 };
 
 const handleOpenEditModal = (work) => {
+  if (!canManageCatalog.value) {
+    addToast({
+      title: 'Acceso Denegado',
+      message: 'Solo personal de catalogación o administración puede editar obras.',
+      type: 'error',
+      tag: 'Seguridad'
+    });
+    return;
+  }
   editingWork.value = work;
   isEditWorkModalOpen.value = true;
 };
 
 const handleUpdateWork = async ({ id, updatedData }) => {
+  if (!canManageCatalog.value) return;
   try {
     const res = await apiService.updateWork(id, updatedData);
     const idx = works.value.findIndex(w => w.id === id);
@@ -388,10 +464,10 @@ const handleUpdateWork = async ({ id, updatedData }) => {
       type: 'success',
       tag: 'Catalogación'
     });
-  } catch {
+  } catch (err) {
     addToast({
       title: 'Error al Guardar',
-      message: 'No se pudieron actualizar los cambios en la base de datos.',
+      message: err?.data?.message || 'No se pudieron actualizar los cambios en la base de datos.',
       type: 'error',
       tag: 'Catalogación'
     });
@@ -401,6 +477,7 @@ const handleUpdateWork = async ({ id, updatedData }) => {
 };
 
 const handleDeleteWork = async (workId) => {
+  if (!canManageCatalog.value) return;
   try {
     await apiService.deleteWork(workId);
     works.value = works.value.filter(w => w.id !== workId);
@@ -410,10 +487,10 @@ const handleDeleteWork = async (workId) => {
       type: 'info',
       tag: 'Catalogación'
     });
-  } catch {
+  } catch (err) {
     addToast({
       title: 'Error al Eliminar',
-      message: 'No se pudo eliminar la obra seleccionada.',
+      message: err?.data?.message || 'No se pudo eliminar la obra seleccionada.',
       type: 'error',
       tag: 'Catalogación'
     });

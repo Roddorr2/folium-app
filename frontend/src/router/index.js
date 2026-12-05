@@ -18,13 +18,22 @@ const routes = [
   },
   {
     path: '/staff',
-    alias: '/circulation',
     name: 'StaffPortal',
     component: StaffPortal,
     meta: {
       requiresAuth: true,
       allowedRoles: ['admin', 'cataloger', 'librarian', 'network_librarian'],
       title: 'Panel de Gestión — Folium'
+    }
+  },
+  {
+    path: '/circulation',
+    name: 'CirculationManagement',
+    component: StaffPortal,
+    meta: {
+      requiresAuth: true,
+      allowedRoles: ['admin', 'librarian', 'network_librarian'],
+      title: 'Circulación y Préstamos — Folium'
     }
   },
   {
