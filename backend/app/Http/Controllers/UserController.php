@@ -56,7 +56,7 @@ class UserController extends Controller
             'password' => 'required|string|min:6',
             'role_id' => 'required|exists:roles,id',
             'branch_id' => 'nullable|exists:branches,id',
-            'dni' => 'nullable|string|max:20',
+            'dni' => 'nullable|string|max:20|unique:users,dni',
         ]);
 
         $role = Role::find($validated['role_id']);
@@ -69,13 +69,17 @@ class UserController extends Controller
             ], 422);
         }
 
+        $dni = isset($validated['dni']) && trim((string) $validated['dni']) !== ''
+            ? trim((string) $validated['dni'])
+            : null;
+
         $user = User::create([
             'name' => $validated['name'],
             'email' => strtolower(trim($validated['email'])),
             'password' => Hash::make($validated['password']),
             'role_id' => $validated['role_id'],
             'branch_id' => $validated['branch_id'] ?? null,
-            'dni' => $validated['dni'] ?? null,
+            'dni' => $dni,
         ]);
 
         $user->load(['role', 'branch']);
@@ -109,7 +113,7 @@ class UserController extends Controller
             'password' => 'sometimes|nullable|string|min:6',
             'role_id' => 'sometimes|required|exists:roles,id',
             'branch_id' => 'sometimes|nullable|exists:branches,id',
-            'dni' => 'sometimes|nullable|string|max:20',
+            'dni' => 'sometimes|nullable|string|max:20|unique:users,dni,'.$id,
         ]);
 
         // Self-privilege degradation guard
@@ -137,6 +141,12 @@ class UserController extends Controller
             $validated['password'] = Hash::make($validated['password']);
         } else {
             unset($validated['password']);
+        }
+
+        if (array_key_exists('dni', $validated)) {
+            $validated['dni'] = $validated['dni'] !== null && trim((string) $validated['dni']) !== ''
+                ? trim((string) $validated['dni'])
+                : null;
         }
 
         $user->update($validated);

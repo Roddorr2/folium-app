@@ -179,6 +179,16 @@ export const apiService = {
   },
 
   /**
+   * POST /loans/return - Return an active loan by item barcode (RF2.5 / US3-03 / US3-04)
+   */
+  async returnLoan(returnData) {
+    return request('/loans/return', {
+      method: 'POST',
+      body: returnData,
+    });
+  },
+
+  /**
    * GET /users - Fetch user list (Admin only)
    */
   async getUsers() {

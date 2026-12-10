@@ -3,14 +3,17 @@
 return [
     /*
     |--------------------------------------------------------------------------
-    | Circulation Policy Defaults (RF2.1 / RF2.2)
+    | Circulation Policy Defaults (RF2.1 / RF2.2 / US3-03)
     |--------------------------------------------------------------------------
     |
-    | Configurable defaults for loan checkout duration (calendar days) and
-    | the maximum number of simultaneous active loans allowed per borrower.
+    | Configurable defaults for loan checkout duration (calendar days),
+    | maximum simultaneous active loans per borrower, and the suspension
+    | multiplier (suspension days per overdue day on late returns).
     |
     */
     'default_loan_days' => (int) env('CIRCULATION_LOAN_DAYS', 14),
 
     'max_active_loans' => (int) env('CIRCULATION_MAX_ACTIVE_LOANS', 5),
+
+    'overdue_suspension_multiplier' => (int) env('CIRCULATION_OVERDUE_SUSPENSION_MULTIPLIER', 1),
 ];

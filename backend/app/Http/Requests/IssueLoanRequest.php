@@ -25,7 +25,7 @@ class IssueLoanRequest extends FormRequest
     {
         return [
             'barcode' => ['required', 'string', 'max:255'],
-            'user_id' => ['required', 'integer', 'min:1'],
+            'borrower_identifier' => ['required', 'string', 'max:255'],
         ];
     }
 
@@ -33,7 +33,7 @@ class IssueLoanRequest extends FormRequest
     {
         return new IssueLoanDTO(
             barcode: trim((string) $this->validated('barcode')),
-            userId: (int) $this->validated('user_id')
+            borrowerIdentifier: trim((string) $this->validated('borrower_identifier'))
         );
     }
 }

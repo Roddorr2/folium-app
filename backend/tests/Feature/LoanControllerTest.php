@@ -34,7 +34,7 @@ class LoanControllerTest extends TestCase
 
         $response = $this->postJson('/api/v1/loans', [
             'barcode' => 'CAS-N1',
-            'user_id' => $reader->id,
+            'borrower_identifier' => $reader->dni,
         ]);
 
         $response->assertStatus(401);
@@ -54,14 +54,14 @@ class LoanControllerTest extends TestCase
             // Existing barcode -> 403
             $this->postJson('/api/v1/loans', [
                 'barcode' => 'CAS-N1',
-                'user_id' => $reader->id,
+                'borrower_identifier' => $reader->dni,
             ])->assertStatus(403)
                 ->assertJsonPath('status', 'forbidden');
 
             // Non-existent barcode -> still 403 (prevents barcode enumeration)
             $this->postJson('/api/v1/loans', [
                 'barcode' => 'NON-EXISTENT-999',
-                'user_id' => $reader->id,
+                'borrower_identifier' => $reader->dni,
             ])->assertStatus(403)
                 ->assertJsonPath('status', 'forbidden');
         }
@@ -79,7 +79,7 @@ class LoanControllerTest extends TestCase
         // CAS-C1 belongs to Cusco (branch 3), while actor is Lima librarian (branch 1)
         $response = $this->postJson('/api/v1/loans', [
             'barcode' => 'CAS-C1',
-            'user_id' => $reader->id,
+            'borrower_identifier' => $reader->dni,
         ]);
 
         $response->assertStatus(403)
@@ -101,7 +101,7 @@ class LoanControllerTest extends TestCase
 
         $response = $this->postJson('/api/v1/loans', [
             'barcode' => 'CAS-N1',
-            'user_id' => $reader->id,
+            'borrower_identifier' => $reader->dni,
         ]);
 
         $response->assertStatus(201)
@@ -109,6 +109,10 @@ class LoanControllerTest extends TestCase
             ->assertJsonPath('data.item_id', $item->id)
             ->assertJsonPath('data.barcode', 'CAS-N1')
             ->assertJsonPath('data.user_id', $reader->id)
+            ->assertJsonPath('data.borrower.id', $reader->id)
+            ->assertJsonPath('data.borrower.name', $reader->name)
+            ->assertJsonPath('data.borrower.email', $reader->email)
+            ->assertJsonPath('data.borrower.dni', $reader->dni)
             ->assertJsonPath('data.checkout_branch_id', 1)
             ->assertJsonPath('data.due_date', $expectedDueDate)
             ->assertJsonPath('data.returned_at', null)
@@ -125,6 +129,16 @@ class LoanControllerTest extends TestCase
             'checkout_branch_id' => 1,
             'returned_at' => null,
         ]);
+
+        // Also supports case-insensitive email lookup
+        $emailResponse = $this->postJson('/api/v1/loans', [
+            'barcode' => 'RAY-N1',
+            'borrower_identifier' => strtoupper($reader->email),
+        ]);
+
+        $emailResponse->assertStatus(201)
+            ->assertJsonPath('data.user_id', $reader->id)
+            ->assertJsonPath('data.borrower.email', $reader->email);
     }
 
     #[Test]
@@ -134,19 +148,19 @@ class LoanControllerTest extends TestCase
         $networkLibrarian = User::where('email', 'network.librarian@folium.org')->firstOrFail();
         $reader = User::where('email', 'reader@folium.org')->firstOrFail();
 
-        // Admin (branch 1) checks out Cusco item (branch 3)
+        // Admin (branch 1) checks out Cusco item (branch 3) using reader DNI
         Sanctum::actingAs($admin);
         $this->postJson('/api/v1/loans', [
             'barcode' => 'CAS-C1',
-            'user_id' => $reader->id,
+            'borrower_identifier' => $reader->dni,
         ])->assertStatus(201)
             ->assertJsonPath('data.checkout_branch_id', 3);
 
-        // Network librarian (branch 1) checks out Cusco item (branch 3)
+        // Network librarian (branch 1) checks out Cusco item (branch 3) using reader email
         Sanctum::actingAs($networkLibrarian);
         $this->postJson('/api/v1/loans', [
             'barcode' => 'CAS-C2',
-            'user_id' => $reader->id,
+            'borrower_identifier' => $reader->email,
         ])->assertStatus(201)
             ->assertJsonPath('data.checkout_branch_id', 3);
 
@@ -163,13 +177,13 @@ class LoanControllerTest extends TestCase
         // First checkout succeeds
         $this->postJson('/api/v1/loans', [
             'barcode' => 'CAS-N1',
-            'user_id' => $reader->id,
+            'borrower_identifier' => $reader->dni,
         ])->assertStatus(201);
 
         // Second checkout for same item is rejected with 409 Conflict
         $this->postJson('/api/v1/loans', [
             'barcode' => 'CAS-N1',
-            'user_id' => $reader->id,
+            'borrower_identifier' => $reader->dni,
         ])->assertStatus(409)
             ->assertJsonPath('status', 'error')
             ->assertJsonPath('code', 'item_not_available');
@@ -177,7 +191,7 @@ class LoanControllerTest extends TestCase
         // Item currently in_transit (HUAY-C1 at branch 1) is rejected with 409 Conflict
         $this->postJson('/api/v1/loans', [
             'barcode' => 'HUAY-C1',
-            'user_id' => $reader->id,
+            'borrower_identifier' => $reader->dni,
         ])->assertStatus(409)
             ->assertJsonPath('code', 'item_not_available');
 
@@ -192,24 +206,36 @@ class LoanControllerTest extends TestCase
         $reader = User::where('email', 'reader@folium.org')->firstOrFail();
         Sanctum::actingAs($limaLibrarian);
 
-        // Validation errors -> 422
+        // Validation errors -> 422 (missing/blank fields or legacy user_id only)
         $this->postJson('/api/v1/loans', [
             'barcode' => '',
-            'user_id' => 'not-an-integer',
+            'borrower_identifier' => '',
         ])->assertStatus(422)
-            ->assertJsonValidationErrors(['barcode', 'user_id']);
+            ->assertJsonValidationErrors(['barcode', 'borrower_identifier']);
+
+        $this->postJson('/api/v1/loans', [
+            'barcode' => 'CAS-N1',
+            'user_id' => $reader->id,
+        ])->assertStatus(422)
+            ->assertJsonValidationErrors(['borrower_identifier']);
 
         // Non-existent barcode -> 404
         $this->postJson('/api/v1/loans', [
             'barcode' => 'UNKNOWN-BARCODE',
-            'user_id' => $reader->id,
+            'borrower_identifier' => $reader->dni,
         ])->assertStatus(404)
             ->assertJsonPath('code', 'resource_not_found');
 
-        // Non-existent borrower -> 404 and item remains available
+        // Non-existent borrower (DNI and email) -> 404 and item remains available
         $this->postJson('/api/v1/loans', [
             'barcode' => 'CAS-N1',
-            'user_id' => 999999,
+            'borrower_identifier' => '99999999',
+        ])->assertStatus(404)
+            ->assertJsonPath('code', 'resource_not_found');
+
+        $this->postJson('/api/v1/loans', [
+            'barcode' => 'CAS-N1',
+            'borrower_identifier' => 'nobody@folium.org',
         ])->assertStatus(404)
             ->assertJsonPath('code', 'resource_not_found');
 
@@ -228,7 +254,7 @@ class LoanControllerTest extends TestCase
 
         $this->postJson('/api/v1/loans', [
             'barcode' => 'CAS-N1',
-            'user_id' => $reader->id,
+            'borrower_identifier' => $reader->dni,
         ])->assertStatus(422)
             ->assertJsonPath('status', 'error')
             ->assertJsonPath('code', 'borrower_ineligible');
@@ -264,7 +290,7 @@ class LoanControllerTest extends TestCase
         for ($i = 0; $i < 5; $i++) {
             $this->postJson('/api/v1/loans', [
                 'barcode' => $availableItems[$i]->barcode,
-                'user_id' => $reader->id,
+                'borrower_identifier' => $reader->dni,
             ])->assertStatus(201);
         }
 
@@ -272,7 +298,7 @@ class LoanControllerTest extends TestCase
         $sixthItem = $availableItems[5];
         $this->postJson('/api/v1/loans', [
             'barcode' => $sixthItem->barcode,
-            'user_id' => $reader->id,
+            'borrower_identifier' => $reader->email,
         ])->assertStatus(422)
             ->assertJsonPath('code', 'borrower_ineligible');
 
@@ -299,7 +325,7 @@ class LoanControllerTest extends TestCase
 
         $this->postJson('/api/v1/loans', [
             'barcode' => 'CAS-N1',
-            'user_id' => $reader->id,
+            'borrower_identifier' => $reader->dni,
         ])->assertStatus(500);
 
         $this->assertDatabaseHas('items', ['barcode' => 'CAS-N1', 'status' => 'available']);
@@ -343,7 +369,7 @@ class LoanControllerTest extends TestCase
 
         $this->postJson('/api/v1/loans', [
             'barcode' => 'CAS-N1',
-            'user_id' => $reader->id,
+            'borrower_identifier' => $reader->dni,
         ])->assertStatus(409)
             ->assertJsonPath('code', 'item_not_available');
 

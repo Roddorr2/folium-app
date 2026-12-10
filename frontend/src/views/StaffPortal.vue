@@ -191,7 +191,7 @@
           <ArrowUpRight class="w-4 h-4 text-[#2D5A3F] shrink-0" />
           <span>Registrar Préstamo Físico</span>
         </h3>
-        <p class="text-xs text-[#4A584E] leading-relaxed">Escanea o ingresa el código de barras del ejemplar y el ID numérico del usuario lector.</p>
+        <p class="text-xs text-[#4A584E] leading-relaxed">Escanea o ingresa el código de barras del ejemplar y el DNI o correo electrónico del lector.</p>
 
         <form novalidate @submit.prevent="submitLoan" class="space-y-4 pt-1 sm:pt-2">
           <div class="space-y-1.5">
@@ -219,27 +219,27 @@
           </div>
 
           <div class="space-y-1.5">
-            <label for="loan-user-id" class="block text-xs font-semibold text-[#1C241E]">ID del usuario lector *</label>
+            <label for="loan-borrower-identifier" class="block text-xs font-semibold text-[#1C241E]">DNI o correo electrónico del lector *</label>
             <input 
-              id="loan-user-id"
-              :value="loanForm.userId" 
-              @input="loanForm.userId = sanitizeString($event.target.value); loanTouched.userId = true"
-              @blur="loanTouched.userId = true"
+              id="loan-borrower-identifier"
+              :value="loanForm.borrowerIdentifier" 
+              @input="loanForm.borrowerIdentifier = sanitizeString($event.target.value); loanTouched.borrowerIdentifier = true"
+              @blur="loanTouched.borrowerIdentifier = true"
               type="text" 
-              inputmode="numeric"
+              autocomplete="off"
               aria-required="true"
-              :aria-invalid="!!(loanErrors.userId && loanTouched.userId)"
-              :aria-describedby="loanErrors.userId && loanTouched.userId ? 'loan-user-id-error' : undefined"
-              placeholder="Ej. 6" 
+              :aria-invalid="!!(loanErrors.borrowerIdentifier && loanTouched.borrowerIdentifier)"
+              :aria-describedby="loanErrors.borrowerIdentifier && loanTouched.borrowerIdentifier ? 'loan-borrower-identifier-error' : undefined"
+              placeholder="Ej. 00600700 o reader@folium.org" 
               :class="[
                 'w-full px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-xl bg-[#FBF9F4] border text-[#1C241E] text-sm sm:text-xs font-mono transition-all focus:outline-none placeholder:text-[#7D8D81] placeholder:font-sans placeholder:text-xs',
-                loanErrors.userId && loanTouched.userId 
+                loanErrors.borrowerIdentifier && loanTouched.borrowerIdentifier 
                   ? 'border-[#8C433E] focus:ring-2 focus:ring-[#8C433E]/20' 
                   : 'border-[#E2DCCF] focus:ring-2 focus:ring-[#2D5A3F]/20 focus:border-[#2D5A3F]'
               ]"
             />
-            <span v-if="loanErrors.userId && loanTouched.userId" id="loan-user-id-error" role="alert" class="text-[#8C433E] text-[11px] font-medium block animate-in fade-in duration-150">
-              {{ loanErrors.userId }}
+            <span v-if="loanErrors.borrowerIdentifier && loanTouched.borrowerIdentifier" id="loan-borrower-identifier-error" role="alert" class="text-[#8C433E] text-[11px] font-medium block animate-in fade-in duration-150">
+              {{ loanErrors.borrowerIdentifier }}
             </span>
           </div>
 
@@ -260,17 +260,21 @@
           <ArrowDownLeft class="w-4 h-4 text-[#C27D38] shrink-0" />
           <span>Recepción de Devoluciones</span>
         </h3>
-        <p class="text-xs text-[#4A584E] leading-relaxed">Registra el retorno del ejemplar al estante o cola de reservas.</p>
+        <p class="text-xs text-[#4A584E] leading-relaxed">Registra el retorno del ejemplar; si pertenece a otra sede se iniciará su repatriación automática.</p>
 
         <form novalidate @submit.prevent="submitReturn" class="space-y-4 pt-1 sm:pt-2">
           <div class="space-y-1.5">
-            <label class="block text-xs font-semibold text-[#1C241E]">Código de barras a devolver *</label>
+            <label for="return-barcode" class="block text-xs font-semibold text-[#1C241E]">Código de barras a devolver *</label>
             <input 
+              id="return-barcode"
               :value="returnForm.barcode" 
               @input="returnForm.barcode = sanitizeString($event.target.value); returnTouched.barcode = true"
               @blur="returnTouched.barcode = true"
               type="text" 
-              placeholder="Ej. FOL-91023-1" 
+              aria-required="true"
+              :aria-invalid="!!(returnErrors.barcode && returnTouched.barcode)"
+              :aria-describedby="returnErrors.barcode && returnTouched.barcode ? 'return-barcode-error' : undefined"
+              placeholder="Ej. CAS-N1" 
               :class="[
                 'w-full px-3.5 py-2.5 sm:px-4 sm:py-3 rounded-xl bg-[#FBF9F4] border text-[#1C241E] text-sm sm:text-xs font-mono transition-all focus:outline-none placeholder:text-[#7D8D81] placeholder:font-sans placeholder:text-xs',
                 returnErrors.barcode && returnTouched.barcode 
@@ -278,7 +282,7 @@
                   : 'border-[#E2DCCF] focus:ring-2 focus:ring-[#2D5A3F]/20 focus:border-[#2D5A3F]'
               ]"
             />
-            <span v-if="returnErrors.barcode && returnTouched.barcode" class="text-[#8C433E] text-[11px] font-medium block animate-in fade-in duration-150">
+            <span v-if="returnErrors.barcode && returnTouched.barcode" id="return-barcode-error" role="alert" class="text-[#8C433E] text-[11px] font-medium block animate-in fade-in duration-150">
               {{ returnErrors.barcode }}
             </span>
           </div>
@@ -451,12 +455,12 @@ const handleSelectModule = (mod) => {
 
 const loanForm = ref({
   barcode: '',
-  userId: ''
+  borrowerIdentifier: ''
 });
 
 const loanTouched = reactive({
   barcode: false,
-  userId: false
+  borrowerIdentifier: false
 });
 
 watch(() => loanForm.value.barcode, (newVal) => {
@@ -466,24 +470,28 @@ watch(() => loanForm.value.barcode, (newVal) => {
   }
 });
 
-watch(() => loanForm.value.userId, (newVal) => {
+watch(() => loanForm.value.borrowerIdentifier, (newVal) => {
   const clean = sanitizeString(newVal);
   if (clean !== newVal) {
-    loanForm.value.userId = clean;
+    loanForm.value.borrowerIdentifier = clean;
   }
 });
 
 const loanErrors = computed(() => {
   const errs = {};
   const cleanBarcode = sanitizeString(loanForm.value.barcode).trim();
-  const cleanUserId = sanitizeString(loanForm.value.userId).trim();
+  const cleanIdentifier = sanitizeString(loanForm.value.borrowerIdentifier).trim();
   if (!cleanBarcode) {
     errs.barcode = 'El código de barras del ejemplar es requerido.';
   }
-  if (!cleanUserId) {
-    errs.userId = 'El ID del usuario lector es requerido.';
-  } else if (!/^[1-9]\d*$/.test(cleanUserId)) {
-    errs.userId = 'Ingresa un ID numérico entero positivo (ej. 6).';
+  if (!cleanIdentifier) {
+    errs.borrowerIdentifier = 'El DNI o correo electrónico del lector es requerido.';
+  } else if (cleanIdentifier.includes('@')) {
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanIdentifier)) {
+      errs.borrowerIdentifier = 'Ingresa un correo electrónico válido (ej. reader@folium.org).';
+    }
+  } else if (!/^[A-Za-z0-9-]{4,20}$/.test(cleanIdentifier)) {
+    errs.borrowerIdentifier = 'Ingresa un DNI válido (4 a 20 caracteres sin espacios) o un correo electrónico.';
   }
   return errs;
 });
@@ -518,7 +526,7 @@ const isReturnValid = computed(() => Object.keys(returnErrors.value).length === 
 
 const submitLoan = () => {
   loanTouched.barcode = true;
-  loanTouched.userId = true;
+  loanTouched.borrowerIdentifier = true;
 
   if (!isLoanValid.value || isSubmittingLoan.value) return;
 
@@ -532,32 +540,36 @@ const submitLoan = () => {
 
   emit('processLoan', {
     barcode: sanitizeString(loanForm.value.barcode).trim(),
-    userId: Number(sanitizeString(loanForm.value.userId).trim()),
+    borrowerIdentifier: sanitizeString(loanForm.value.borrowerIdentifier).trim(),
     onSuccess: () => {
-      loanForm.value = { barcode: '', userId: '' };
+      loanForm.value = { barcode: '', borrowerIdentifier: '' };
       loanTouched.barcode = false;
-      loanTouched.userId = false;
+      loanTouched.borrowerIdentifier = false;
     },
     onDone: finish
   });
 };
 
-const submitReturn = async () => {
+const submitReturn = () => {
   returnTouched.barcode = true;
 
-  if (!isReturnValid.value) return;
+  if (!isReturnValid.value || isSubmittingReturn.value) return;
 
   isSubmittingReturn.value = true;
-  try {
-    emit('processReturn', { 
-      barcode: sanitizeString(returnForm.value.barcode).trim() 
-    });
-    returnForm.value = { barcode: '' };
-    returnTouched.barcode = false;
-  } finally {
-    setTimeout(() => {
-      isSubmittingReturn.value = false;
-    }, 400);
-  }
+  let doneCalled = false;
+  const finish = () => {
+    if (doneCalled) return;
+    doneCalled = true;
+    isSubmittingReturn.value = false;
+  };
+
+  emit('processReturn', {
+    barcode: sanitizeString(returnForm.value.barcode).trim(),
+    onSuccess: () => {
+      returnForm.value = { barcode: '' };
+      returnTouched.barcode = false;
+    },
+    onDone: finish
+  });
 };
 </script>

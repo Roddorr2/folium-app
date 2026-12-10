@@ -139,6 +139,27 @@ class UserControllerTest extends TestCase
     }
 
     #[Test]
+    public function creating_user_with_duplicate_dni_fails_validation(): void
+    {
+        $admin = User::whereHas('role', fn ($q) => $q->where('name', 'admin'))->firstOrFail();
+        $reader = User::where('email', 'reader@folium.org')->firstOrFail();
+        $readerRole = Role::where('name', 'reader')->firstOrFail();
+
+        Sanctum::actingAs($admin);
+
+        $response = $this->postJson('/api/v1/users', [
+            'name' => 'Usuario DNI Duplicado',
+            'email' => 'duplicado.dni@folium.test',
+            'password' => 'secret123',
+            'role_id' => $readerRole->id,
+            'dni' => $reader->dni,
+        ]);
+
+        $response->assertStatus(422)
+            ->assertJsonValidationErrors(['dni']);
+    }
+
+    #[Test]
     public function creating_librarian_without_branch_fails_validation(): void
     {
         $admin = User::whereHas('role', fn ($q) => $q->where('name', 'admin'))->firstOrFail();

@@ -219,6 +219,21 @@ components:
         user_id:
           type: integer
           example: 6
+        borrower:
+          type: [object, "null"]
+          properties:
+            id:
+              type: integer
+              example: 6
+            name:
+              type: [string, "null"]
+              example: Investigador Botánico Lector
+            email:
+              type: [string, "null"]
+              example: reader@folium.org
+            dni:
+              type: [string, "null"]
+              example: "00600700"
         checkout_branch_id:
           type: [integer, "null"]
           example: 1
@@ -238,6 +253,59 @@ components:
           type: [string, "null"]
           format: date-time
           example: "2026-12-03T13:15:00+00:00"
+
+    LoanReturnResource:
+      type: object
+      required: [loan_id, item_id, returned_at, status, item_status, repatriation_required, overdue_days, suspension_applied]
+      properties:
+        loan_id:
+          type: integer
+          example: 1
+        item_id:
+          type: integer
+          example: 3
+        barcode:
+          type: [string, "null"]
+          example: CAS-N1
+        user_id:
+          type: [integer, "null"]
+          example: 6
+        due_date:
+          type: [string, "null"]
+          format: date
+          example: "2026-12-17"
+        returned_at:
+          type: string
+          format: date-time
+          example: "2026-12-05T15:30:00+00:00"
+        status:
+          type: string
+          example: returned
+        item_status:
+          type: string
+          enum: [available, in_transit, reserved]
+          example: in_transit
+        repatriation_required:
+          type: boolean
+          example: true
+        receiving_branch_id:
+          type: [integer, "null"]
+          example: 3
+        home_branch_id:
+          type: [integer, "null"]
+          example: 1
+        overdue_days:
+          type: integer
+          example: 0
+        suspension_applied:
+          type: boolean
+          example: false
+        suspended_until:
+          type: [string, "null"]
+          format: date-time
+          example: null
+        transfer:
+          type: [object, "null"]
 
     ManifestationResource:
       type: object
@@ -893,16 +961,17 @@ paths:
           application/json:
             schema:
               type: object
-              required: [barcode, user_id]
+              required: [barcode, borrower_identifier]
               properties:
                 barcode:
                   type: string
                   maxLength: 255
                   example: CAS-N1
-                user_id:
-                  type: integer
-                  minimum: 1
-                  example: 6
+                borrower_identifier:
+                  type: string
+                  maxLength: 255
+                  description: "DNI o correo electrónico del usuario lector"
+                  example: "00600700"
       responses:
         '201':
           description: Préstamo registrado exitosamente
@@ -968,6 +1037,56 @@ paths:
                     example: borrower_ineligible
                   message:
                     type: string
+
+  /loans/return:
+    post:
+      tags: [Circulación e ILL]
+      summary: Registrar devolución de préstamo y repatriación intersede
+      description: "Cierra el préstamo activo del ejemplar escaneado por barcode (RF2.5 / US3-03 / US3-04), aplica suspensión automática por atraso si corresponde y genera orden de repatriación (in_transit) cuando la sede receptora difiere de la sede de origen."
+      operationId: returnLoanByBarcode
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [barcode]
+              properties:
+                barcode:
+                  type: string
+                  maxLength: 255
+                  example: CAS-N1
+                receiving_branch_id:
+                  type: [integer, "null"]
+                  description: "Opcional. Por defecto usa la sede del bibliotecario autenticado; solo admin y network_librarian pueden especificar otra sede."
+                  example: 3
+      responses:
+        '200':
+          description: Devolución procesada exitosamente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: returned
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/LoanReturnResource'
+        '401':
+          description: No autenticado (token Sanctum faltante o inválido)
+        '403':
+          description: Rol sin permiso de circulación o bibliotecario intentando devolver en una sede distinta a la suya
+        '404':
+          description: Ejemplar no encontrado por código de barras
+        '409':
+          description: El ejemplar no tiene un préstamo activo para devolver
+        '422':
+          description: Error de validación o sede receptora no determinada
 
   /transfers:
     post:

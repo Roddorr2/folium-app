@@ -16,11 +16,19 @@ class LoanResource extends JsonResource
      */
     public function toArray(Request $request): array
     {
+        $borrower = data_get($this->resource, 'borrower');
+
         return [
             'id' => (int) data_get($this->resource, 'id'),
             'item_id' => (int) data_get($this->resource, 'item_id'),
             'barcode' => data_get($this->resource, 'barcode'),
             'user_id' => (int) data_get($this->resource, 'user_id'),
+            'borrower' => is_array($borrower) ? [
+                'id' => (int) ($borrower['id'] ?? data_get($this->resource, 'user_id')),
+                'name' => $borrower['name'] ?? null,
+                'email' => $borrower['email'] ?? null,
+                'dni' => $borrower['dni'] ?? null,
+            ] : null,
             'checkout_branch_id' => data_get($this->resource, 'checkout_branch_id') !== null
                 ? (int) data_get($this->resource, 'checkout_branch_id')
                 : null,

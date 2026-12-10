@@ -32,6 +32,10 @@ class AppServiceProvider extends ServiceProvider
                 repository: $app->make(CirculationRepositoryInterface::class),
                 maxActiveLoans: (int) config('circulation.max_active_loans', CirculationService::DEFAULT_MAX_ACTIVE_LOANS),
                 defaultLoanDays: (int) config('circulation.default_loan_days', CirculationService::DEFAULT_LOAN_DAYS),
+                overdueSuspensionMultiplier: (int) config(
+                    'circulation.overdue_suspension_multiplier',
+                    CirculationService::DEFAULT_OVERDUE_SUSPENSION_MULTIPLIER
+                ),
             );
         });
     }
@@ -49,6 +53,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('manage-catalog', fn ($user) => (new WorkPolicy)->create($user));
         Gate::define('manage-branches', fn ($user) => (new BranchPolicy)->create($user));
         Gate::define('can-issue-loans', fn ($user) => (new LoanPolicy)->canIssueAnyLoan($user));
+        Gate::define('can-return-loans', fn ($user) => (new LoanPolicy)->canIssueAnyLoan($user));
         Gate::define('issue-loan', fn ($user, $branchId) => (new LoanPolicy)->issueLoan($user, $branchId));
         Gate::define('return-loan', fn ($user, $branchId) => (new LoanPolicy)->returnLoan($user, $branchId));
         Gate::define('manage-transfers', fn ($user) => (new TransferPolicy)->markAsLost($user));

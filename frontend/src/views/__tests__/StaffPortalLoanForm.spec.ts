@@ -51,7 +51,7 @@ describe('Circulation Loan Checkout Form (RF2.1 / RF7.1)', () => {
     vi.restoreAllMocks();
   });
 
-  it('validates barcode and positive integer user_id inline without native popups', async () => {
+  it('validates barcode and borrower DNI or email inline without native popups', async () => {
     useAuth().login(librarianUser, 'lib-token');
     const router = makeRouter('/circulation');
     await router.isReady();
@@ -62,26 +62,35 @@ describe('Circulation Loan Checkout Form (RF2.1 / RF7.1)', () => {
     });
 
     const barcodeInput = wrapper.find('#loan-barcode');
-    const userIdInput = wrapper.find('#loan-user-id');
+    const identifierInput = wrapper.find('#loan-borrower-identifier');
     const submitBtn = wrapper.find('button[type="submit"]');
 
     expect(submitBtn.attributes('disabled')).toBeDefined();
 
     await barcodeInput.setValue('CAS-N1');
-    await userIdInput.setValue('abc');
-    expect(wrapper.find('#loan-user-id-error').text()).toContain('ID numérico entero positivo');
+
+    // Too short DNI -> rejected
+    await identifierInput.setValue('6');
+    expect(wrapper.find('#loan-borrower-identifier-error').text()).toContain('DNI válido');
     expect(submitBtn.attributes('disabled')).toBeDefined();
 
-    await userIdInput.setValue('0');
-    expect(wrapper.find('#loan-user-id-error').exists()).toBe(true);
+    // Malformed email -> rejected
+    await identifierInput.setValue('reader@invalid');
+    expect(wrapper.find('#loan-borrower-identifier-error').text()).toContain('correo electrónico válido');
     expect(submitBtn.attributes('disabled')).toBeDefined();
 
-    await userIdInput.setValue('6');
-    expect(wrapper.find('#loan-user-id-error').exists()).toBe(false);
+    // Valid DNI -> accepted
+    await identifierInput.setValue('00600700');
+    expect(wrapper.find('#loan-borrower-identifier-error').exists()).toBe(false);
+    expect(submitBtn.attributes('disabled')).toBeUndefined();
+
+    // Valid email -> accepted
+    await identifierInput.setValue('reader@folium.org');
+    expect(wrapper.find('#loan-borrower-identifier-error').exists()).toBe(false);
     expect(submitBtn.attributes('disabled')).toBeUndefined();
   });
 
-  it('emits integer userId and only resets fields when onSuccess is invoked', async () => {
+  it('emits trimmed borrowerIdentifier and only resets fields when onSuccess is invoked', async () => {
     useAuth().login(librarianUser, 'lib-token');
     const router = makeRouter('/circulation');
     await router.isReady();
@@ -92,35 +101,35 @@ describe('Circulation Loan Checkout Form (RF2.1 / RF7.1)', () => {
     });
 
     await wrapper.find('#loan-barcode').setValue('  CAS-N1  ');
-    await wrapper.find('#loan-user-id').setValue('6');
+    await wrapper.find('#loan-borrower-identifier').setValue('  00600700  ');
     await wrapper.find('form').trigger('submit');
 
     const emitted = wrapper.emitted('processLoan');
     expect(emitted).toBeTruthy();
     const payload = emitted![0][0] as {
       barcode: string;
-      userId: number;
+      borrowerIdentifier: string;
       onSuccess: () => void;
       onDone: () => void;
     };
 
     expect(payload.barcode).toBe('CAS-N1');
-    expect(payload.userId).toBe(6);
+    expect(payload.borrowerIdentifier).toBe('00600700');
 
     // On failure (only onDone called), inputs stay populated so staff can correct them
     payload.onDone();
     await flushPromises();
     expect((wrapper.find('#loan-barcode').element as HTMLInputElement).value).toBe('  CAS-N1  ');
-    expect((wrapper.find('#loan-user-id').element as HTMLInputElement).value).toBe('6');
+    expect((wrapper.find('#loan-borrower-identifier').element as HTMLInputElement).value).toBe('  00600700  ');
 
     // On success, inputs reset cleanly
     payload.onSuccess();
     await flushPromises();
     expect((wrapper.find('#loan-barcode').element as HTMLInputElement).value).toBe('');
-    expect((wrapper.find('#loan-user-id').element as HTMLInputElement).value).toBe('');
+    expect((wrapper.find('#loan-borrower-identifier').element as HTMLInputElement).value).toBe('');
   });
 
-  it('App.vue sends { barcode, user_id } to POST /api/v1/loans and reloads catalog on success', async () => {
+  it('App.vue sends { barcode, borrower_identifier } to POST /api/v1/loans and reloads catalog on success', async () => {
     useAuth().login(librarianUser, 'lib-token');
     const router = makeRouter('/circulation');
     await router.isReady();
@@ -130,7 +139,20 @@ describe('Circulation Loan Checkout Form (RF2.1 / RF7.1)', () => {
     const createLoanSpy = vi.spyOn(apiService, 'createLoan').mockResolvedValue({
       status: 'created',
       message: 'Préstamo registrado exitosamente',
-      data: { id: 1, item_id: 3, barcode: 'CAS-N1', user_id: 6, due_date: '2026-12-19', item_status: 'loaned' }
+      data: {
+        id: 1,
+        item_id: 3,
+        barcode: 'CAS-N1',
+        user_id: 6,
+        borrower: {
+          id: 6,
+          name: 'Investigador Botánico Lector',
+          email: 'reader@folium.org',
+          dni: '00600700'
+        },
+        due_date: '2026-12-19',
+        item_status: 'loaned'
+      }
     });
 
     const wrapper = mount(App, {
@@ -139,16 +161,53 @@ describe('Circulation Loan Checkout Form (RF2.1 / RF7.1)', () => {
     await flushPromises();
 
     await wrapper.find('#loan-barcode').setValue('CAS-N1');
-    await wrapper.find('#loan-user-id').setValue('6');
+    await wrapper.find('#loan-borrower-identifier').setValue('reader@folium.org');
     await wrapper.find('form').trigger('submit');
     await flushPromises();
 
     expect(createLoanSpy).toHaveBeenCalledTimes(1);
     expect(createLoanSpy).toHaveBeenCalledWith({
       barcode: 'CAS-N1',
-      user_id: 6
+      borrower_identifier: 'reader@folium.org'
     });
     expect((wrapper.find('#loan-barcode').element as HTMLInputElement).value).toBe('');
-    expect((wrapper.find('#loan-user-id').element as HTMLInputElement).value).toBe('');
+    expect((wrapper.find('#loan-borrower-identifier').element as HTMLInputElement).value).toBe('');
+  });
+
+  it('App.vue sends { barcode } to POST /api/v1/loans/return and clears input only on success', async () => {
+    useAuth().login(librarianUser, 'lib-token');
+    const router = makeRouter('/circulation');
+    await router.isReady();
+
+    vi.spyOn(apiService, 'getWorks').mockResolvedValue({ status: 'success', data: [] });
+    vi.spyOn(apiService, 'getBranches').mockResolvedValue({ status: 'success', data: [{ id: 1, name: 'Sede Lima' }] });
+    const returnLoanSpy = vi.spyOn(apiService, 'returnLoan').mockResolvedValue({
+      status: 'returned',
+      message: 'Devolución registrada.',
+      data: {
+        loan_id: 1,
+        item_id: 3,
+        barcode: 'CAS-N1',
+        item_status: 'in_transit',
+        repatriation_required: true,
+        overdue_days: 0,
+        suspension_applied: false
+      }
+    });
+
+    const wrapper = mount(App, {
+      global: { plugins: [router] }
+    });
+    await flushPromises();
+
+    const forms = wrapper.findAll('form');
+    const returnForm = forms[1];
+    await wrapper.find('#return-barcode').setValue('  CAS-N1  ');
+    await returnForm.trigger('submit');
+    await flushPromises();
+
+    expect(returnLoanSpy).toHaveBeenCalledTimes(1);
+    expect(returnLoanSpy).toHaveBeenCalledWith({ barcode: 'CAS-N1' });
+    expect((wrapper.find('#return-barcode').element as HTMLInputElement).value).toBe('');
   });
 });

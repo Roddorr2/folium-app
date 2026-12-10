@@ -56,6 +56,7 @@ Route::prefix('v1')->group(function () {
         Route::get('/roles', [UserController::class, 'roles']);
 
         Route::post('/loans', [LoanController::class, 'store']);
+        Route::post('/loans/return', [LoanController::class, 'returnByBarcode']);
         Route::post('/transfers', fn () => response()->json(['status' => 'created', 'message' => 'Transferencia iniciada']));
     });
 });

@@ -44,10 +44,29 @@ class EloquentCirculationRepository implements CirculationRepositoryInterface
     {
         $user = User::select(['id', 'name', 'email', 'branch_id', 'dni', 'suspended_until'])->find($userId);
 
-        if (! $user) {
+        return $user ? $this->mapBorrower($user) : null;
+    }
+
+    public function findBorrowerByIdentifier(string $identifier): ?array
+    {
+        $normalized = trim($identifier);
+        if ($normalized === '') {
             return null;
         }
 
+        $query = User::select(['id', 'name', 'email', 'branch_id', 'dni', 'suspended_until']);
+
+        if (str_contains($normalized, '@')) {
+            $user = $query->whereRaw('LOWER(email) = ?', [strtolower($normalized)])->first();
+        } else {
+            $user = $query->where('dni', $normalized)->first();
+        }
+
+        return $user ? $this->mapBorrower($user) : null;
+    }
+
+    private function mapBorrower(User $user): array
+    {
         return [
             'id' => $user->id,
             'name' => $user->name,
@@ -75,6 +94,17 @@ class EloquentCirculationRepository implements CirculationRepositoryInterface
         return $loan ? $this->mapLoan($loan) : null;
     }
 
+    public function findActiveLoanByItemId(string|int $itemId): ?array
+    {
+        $loan = Loan::where('item_id', $itemId)
+            ->whereNull('returned_at')
+            ->lockForUpdate()
+            ->latest('id')
+            ->first();
+
+        return $loan ? $this->mapLoan($loan) : null;
+    }
+
     public function createLoan(array $loanData): array
     {
         $loan = Loan::create([
@@ -89,11 +119,19 @@ class EloquentCirculationRepository implements CirculationRepositoryInterface
         return $this->mapLoan($loan);
     }
 
-    public function markReturned(string|int $loanId, DateTimeInterface $returnedAt): bool
+    public function markReturned(string|int $loanId, DateTimeInterface $returnedAt, string|int|null $returnBranchId = null): bool
     {
+        $payload = [
+            'returned_at' => $returnedAt->format('Y-m-d H:i:s'),
+        ];
+
+        if ($returnBranchId !== null) {
+            $payload['return_branch_id'] = (int) $returnBranchId;
+        }
+
         return Loan::where('id', $loanId)
             ->whereNull('returned_at')
-            ->update(['returned_at' => $returnedAt->format('Y-m-d H:i:s')]) === 1;
+            ->update($payload) === 1;
     }
 
     public function updateItemStatus(string|int $itemId, string $status): bool
@@ -101,11 +139,28 @@ class EloquentCirculationRepository implements CirculationRepositoryInterface
         return Item::where('id', $itemId)->update(['status' => $status]) > 0;
     }
 
+    public function updateItemState(string|int $itemId, string $status, string|int|null $currentBranchId = null): bool
+    {
+        $payload = ['status' => $status];
+
+        if ($currentBranchId !== null) {
+            $payload['current_branch_id'] = (int) $currentBranchId;
+        }
+
+        return Item::where('id', $itemId)->update($payload) > 0;
+    }
+
     public function transitionItemStatusFrom(string|int $itemId, string $expectedCurrentStatus, string $newStatus): bool
     {
         return Item::where('id', $itemId)
             ->where('status', $expectedCurrentStatus)
             ->update(['status' => $newStatus]) === 1;
+    }
+
+    public function suspendBorrowerUntil(string|int $userId, DateTimeInterface $suspendedUntil): bool
+    {
+        return User::where('id', $userId)
+            ->update(['suspended_until' => $suspendedUntil->format('Y-m-d H:i:s')]) === 1;
     }
 
     public function createRepatriationTransfer(array $transferData): array
@@ -123,10 +178,17 @@ class EloquentCirculationRepository implements CirculationRepositoryInterface
             'updated_at' => $now,
         ]);
 
-        return array_merge($transferData, [
+        return [
             'id' => $id,
+            'item_id' => (int) $transferData['item_id'],
+            'origin_branch_id' => (int) $transferData['origin_branch_id'],
+            'destination_branch_id' => (int) $transferData['destination_branch_id'],
+            'user_id' => isset($transferData['user_id']) ? (int) $transferData['user_id'] : null,
+            'requested_by_user_id' => isset($transferData['requested_by_user_id']) ? (int) $transferData['requested_by_user_id'] : null,
+            'status' => $transferData['status'] ?? 'in_transit',
+            'reason' => $transferData['reason'] ?? 'repatriation',
             'created_at' => $now->toIso8601String(),
-        ]);
+        ];
     }
 
     public function countUserActiveLoans(string|int $userId): int

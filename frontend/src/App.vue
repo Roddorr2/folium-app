@@ -497,18 +497,20 @@ const handleDeleteWork = async (workId) => {
   }
 };
 
-const handleProcessLoan = async ({ barcode, userId, onSuccess, onDone }) => {
+const handleProcessLoan = async ({ barcode, borrowerIdentifier, onSuccess, onDone }) => {
   try {
     const res = await apiService.createLoan({
       barcode,
-      user_id: Number(userId)
+      borrower_identifier: borrowerIdentifier
     });
     const dueDate = res?.data?.due_date;
+    const borrowerName = res?.data?.borrower?.name;
+    const borrowerSuffix = borrowerName ? ` a ${borrowerName}` : '';
     addToast({
       title: 'Préstamo Registrado',
       message: dueDate
-        ? `El ejemplar ${barcode} ha sido prestado exitosamente (vence el ${dueDate}).`
-        : `El ejemplar ${barcode} ha sido prestado exitosamente.`,
+        ? `El ejemplar ${barcode} ha sido prestado${borrowerSuffix} exitosamente (vence el ${dueDate}).`
+        : `El ejemplar ${barcode} ha sido prestado${borrowerSuffix} exitosamente.`,
       type: 'success',
       tag: 'Circulación'
     });
@@ -529,22 +531,49 @@ const handleProcessLoan = async ({ barcode, userId, onSuccess, onDone }) => {
   }
 };
 
-const handleProcessReturn = async ({ barcode }) => {
+const handleProcessReturn = async ({ barcode, onSuccess, onDone }) => {
   try {
-    addToast({
-      title: 'Devolución Confirmada',
-      message: `El ejemplar ${barcode} ha sido recibido e ingresado al estante.`,
-      type: 'success',
-      tag: 'Circulación'
-    });
+    const payload = { barcode };
+    if (userRole.value === 'admin' || userRole.value === 'network_librarian') {
+      payload.receiving_branch_id = currentBranchId.value;
+    }
+
+    const res = await apiService.returnLoan(payload);
+    const data = res?.data || {};
+    const suspensionNote = data.suspension_applied && data.suspended_until
+      ? ` Se aplicó suspensión por ${data.overdue_days} día(s) de atraso.`
+      : '';
+
+    if (data.repatriation_required) {
+      addToast({
+        title: 'Devolución con Repatriación (ILL)',
+        message: `El ejemplar ${barcode} fue cerrado y marcado en tránsito hacia su sede de origen.${suspensionNote}`,
+        type: 'ill',
+        tag: 'Repatriación'
+      });
+    } else {
+      addToast({
+        title: 'Devolución Confirmada',
+        message: `El ejemplar ${barcode} ha sido recibido e ingresado al estante.${suspensionNote}`,
+        type: 'success',
+        tag: 'Circulación'
+      });
+    }
+
+    onSuccess?.();
     await loadWorksFromApi();
   } catch (err) {
+    const validationErrors = err?.data?.errors
+      ? Object.values(err.data.errors).flat()[0]
+      : null;
     addToast({
       title: 'Error al Devolver',
-      message: err.data?.message || err.message || 'No fue posible confirmar la devolución.',
+      message: err?.data?.message || validationErrors || err?.message || 'No fue posible confirmar la devolución.',
       type: 'error',
       tag: 'Circulación'
     });
+  } finally {
+    onDone?.();
   }
 };
 
