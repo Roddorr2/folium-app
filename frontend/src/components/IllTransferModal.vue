@@ -226,51 +226,77 @@ const formatDisplay = computed(() => {
     || 'Tapa Dura en Lino';
 });
 
-// Resolved Origin Branch Name
+// Resolved Origin Branch ID & Name
+const resolvedOriginBranchId = computed(() => {
+  const id = props.originBranch?.id
+    ?? props.item?.current_branch_id
+    ?? props.item?.branch_id
+    ?? props.item?.branchId
+    ?? props.itemData?.current_branch_id
+    ?? props.itemData?.branch_id
+    ?? props.itemData?.branchId
+    ?? props.targetData?.item?.current_branch_id
+    ?? props.targetData?.item?.branch_id
+    ?? props.targetData?.item?.branchId
+    ?? props.targetData?.item?.home_branch_id;
+  return id !== undefined && id !== null ? Number(id) : null;
+});
+
 const resolvedOriginBranchName = computed(() => {
   if (props.originBranch?.name) return props.originBranch.name;
   if (props.itemData?.branchName) return props.itemData.branchName;
-  
-  const originId = props.item?.branchId 
-    || props.item?.branch_id 
-    || props.itemData?.branchId 
-    || props.targetData?.item?.branchId;
-    
-  if (originId && props.branches) {
-    const found = props.branches.find(b => Number(b.id) === Number(originId));
+  if (props.targetData?.item?.branch_name) return props.targetData.item.branch_name;
+
+  if (resolvedOriginBranchId.value && props.branches) {
+    const found = props.branches.find(b => Number(b.id) === resolvedOriginBranchId.value);
     if (found) return found.name;
   }
-  return 'Sede Cusco';
+  return 'Sede Origen';
 });
 
-// Resolved Destination Branch Name
+// Resolved Destination Branch ID & Name
+const resolvedDestinationBranchId = computed(() => {
+  return Number(props.destinationBranch?.id ?? props.targetBranchId ?? props.currentBranchId ?? 1);
+});
+
 const resolvedDestinationBranchName = computed(() => {
   if (props.destinationBranch?.name) return props.destinationBranch.name;
-  
-  const destId = props.targetBranchId 
-    || props.currentBranchId 
-    || 1;
-    
-  if (props.branches) {
-    const found = props.branches.find(b => Number(b.id) === Number(destId));
+
+  if (resolvedDestinationBranchId.value && props.branches) {
+    const found = props.branches.find(b => Number(b.id) === resolvedDestinationBranchId.value);
     if (found) return found.name;
   }
-  return 'Sede Lima Central';
+  return 'Sede Destino';
 });
 
 const handleConfirm = () => {
-  const trackingCode = `ILL-2026-${Math.floor(1000 + Math.random() * 9000)}`;
+  if (isSubmitting.value) return;
+  const resolvedItem = props.item || props.itemData || props.targetData?.item;
+  isSubmitting.value = true;
+
+  let doneCalled = false;
+  const finish = () => {
+    if (doneCalled) return;
+    doneCalled = true;
+    isSubmitting.value = false;
+  };
+
   const payload = {
-    trackingCode,
-    item: props.item || props.itemData || props.targetData?.item,
+    item: resolvedItem,
+    itemId: resolvedItem?.id ? Number(resolvedItem.id) : null,
     work: props.workData || props.targetData?.work,
+    originBranchId: resolvedOriginBranchId.value,
+    destinationBranchId: resolvedDestinationBranchId.value,
     originBranch: resolvedOriginBranchName.value,
     targetBranch: resolvedDestinationBranchName.value,
-    note: transferNote.value
+    note: transferNote.value.trim(),
+    onSuccess: () => {
+      transferNote.value = '';
+    },
+    onDone: finish
   };
 
   emit('confirm', transferNote.value);
   emit('confirm-transfer', payload);
-  transferNote.value = '';
 };
 </script>

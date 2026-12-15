@@ -307,6 +307,66 @@ components:
         transfer:
           type: [object, "null"]
 
+    TransferResource:
+      type: object
+      required: [id, item_id, origin_branch_id, destination_branch_id, status]
+      properties:
+        id:
+          type: integer
+          example: 1
+        item_id:
+          type: integer
+          example: 3
+        barcode:
+          type: [string, "null"]
+          example: CAS-N1
+        work_title:
+          type: [string, "null"]
+          example: Cien años de soledad
+        shelf_location:
+          type: [string, "null"]
+          example: ESTANTE-C99
+        item_status:
+          type: [string, "null"]
+          enum: [available, loaned, reserved, in_transit, lost, null]
+          example: in_transit
+        origin_branch_id:
+          type: [integer, "null"]
+          example: 1
+        origin_branch_name:
+          type: [string, "null"]
+          example: Sede Lima Central
+        destination_branch_id:
+          type: [integer, "null"]
+          example: 3
+        destination_branch_name:
+          type: [string, "null"]
+          example: Sede Cusco
+        user_id:
+          type: [integer, "null"]
+          example: 6
+        requested_by_user_id:
+          type: [integer, "null"]
+          example: 6
+        requested_by_name:
+          type: [string, "null"]
+          example: Investigador Botánico Lector
+        status:
+          type: string
+          enum: [pending, in_transit, completed, failed, lost]
+          example: in_transit
+        reason:
+          type: [string, "null"]
+          example: ill_request
+        resolved_at:
+          type: [string, "null"]
+          format: date-time
+          example: null
+        created_at:
+          type: [string, "null"]
+          format: date-time
+          example: "2026-12-15T10:40:00+00:00"
+
     ManifestationResource:
       type: object
       required: [id, expression_id, format]
@@ -1089,9 +1149,48 @@ paths:
           description: Error de validación o sede receptora no determinada
 
   /transfers:
+    get:
+      tags: [Circulación e ILL]
+      summary: Listar solicitudes de transferencia y repatriación
+      description: "Lista transferencias interbibliotecarias y repatriaciones. Los bibliotecarios locales ven únicamente los traslados vinculados a su sede asignada."
+      operationId: listTransfers
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [pending, in_transit, completed, failed, lost, all]
+        - name: branch_id
+          in: query
+          required: false
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Listado de transferencias
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: success
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/TransferResource'
+        '401':
+          description: No autenticado
+        '403':
+          description: Rol sin permiso para consultar transferencias
     post:
       tags: [Circulación e ILL]
       summary: Solicitar transferencia interbibliotecaria (ILL)
+      description: "Inicia un traslado intersede (RF5.2 / US4-02) cambiando atómicamente el ejemplar a in_transit. Permitido para reader, librarian, network_librarian y admin."
       operationId: createTransfer
       security:
         - bearerAuth: []
@@ -1101,17 +1200,97 @@ paths:
           application/json:
             schema:
               type: object
-              required: [item_id, origin_branch_id, destination_branch_id]
+              required: [item_id, destination_branch_id]
               properties:
                 item_id:
                   type: integer
-                  example: 10
+                  example: 3
                 origin_branch_id:
-                  type: integer
+                  type: [integer, "null"]
                   example: 1
                 destination_branch_id:
                   type: integer
-                  example: 2
+                  example: 3
+                reason:
+                  type: [string, "null"]
+                  maxLength: 500
+                  example: Retiro en Sede Cusco
+      responses:
+        '201':
+          description: Transferencia registrada exitosamente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: created
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/TransferResource'
+        '401':
+          description: No autenticado
+        '403':
+          description: Rol sin permiso para solicitar transferencias
+        '404':
+          description: Ejemplar no encontrado
+        '409':
+          description: Ejemplar no disponible o sede de origen inconsistente
+        '422':
+          description: Error de validación
+
+  /transfers/{id}/receive:
+    post:
+      tags: [Circulación e ILL]
+      summary: Confirmar recepción de transferencia en sede destino
+      description: "Confirma la llegada de un ejemplar en estado in_transit (RF5.3 / US4-03 / ILL-01), actualiza su sede y ubicación en estante y lo habilita como available de forma idempotente."
+      operationId: receiveTransfer
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                shelf_location:
+                  type: [string, "null"]
+                  maxLength: 100
+                  example: ESTANTE-C99
+                destination_branch_id:
+                  type: [integer, "null"]
+                  example: 3
       responses:
         '200':
-          description: Transferencia iniciada
+          description: Recepción confirmada y ejemplar disponible en sede destino
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: completed
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/TransferResource'
+        '401':
+          description: No autenticado
+        '403':
+          description: Rol sin permiso o bibliotecario intentando confirmar recepción en una sede distinta a la suya
+        '404':
+          description: Solicitud de transferencia no encontrada
+        '409':
+          description: La transferencia no está en estado in_transit o ya fue confirmada
+        '422':
+          description: Error de validación

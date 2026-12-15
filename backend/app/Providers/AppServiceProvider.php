@@ -3,12 +3,18 @@
 namespace App\Providers;
 
 use App\Domain\Contracts\CirculationRepositoryInterface;
+use App\Domain\Contracts\TransferRepositoryInterface;
 use App\Domain\Contracts\WorkRepositoryInterface;
 use App\Domain\Services\CirculationService;
+use App\Domain\Services\TransferService;
+use App\Domain\Strategies\InterBranchTransfer;
+use App\Domain\Strategies\SameBranchTransfer;
 use App\Infrastructure\Persistence\EloquentCirculationRepository;
+use App\Infrastructure\Persistence\EloquentTransferRepository;
 use App\Infrastructure\Persistence\EloquentWorkRepository;
 use App\Models\Branch;
 use App\Models\Loan;
+use App\Models\Transfer;
 use App\Models\Work;
 use App\Policies\BranchPolicy;
 use App\Policies\LoanPolicy;
@@ -26,6 +32,17 @@ class AppServiceProvider extends ServiceProvider
     {
         $this->app->bind(WorkRepositoryInterface::class, EloquentWorkRepository::class);
         $this->app->bind(CirculationRepositoryInterface::class, EloquentCirculationRepository::class);
+        $this->app->bind(TransferRepositoryInterface::class, EloquentTransferRepository::class);
+
+        $this->app->bind(TransferService::class, function ($app) {
+            return new TransferService(
+                repository: $app->make(TransferRepositoryInterface::class),
+                strategies: [
+                    new InterBranchTransfer,
+                    new SameBranchTransfer,
+                ],
+            );
+        });
 
         $this->app->bind(CirculationService::class, function ($app) {
             return new CirculationService(
@@ -48,6 +65,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Work::class, WorkPolicy::class);
         Gate::policy(Branch::class, BranchPolicy::class);
         Gate::policy(Loan::class, LoanPolicy::class);
+        Gate::policy(Transfer::class, TransferPolicy::class);
 
         // Named Gates for Domain Capabilities
         Gate::define('manage-catalog', fn ($user) => (new WorkPolicy)->create($user));
@@ -56,6 +74,10 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('can-return-loans', fn ($user) => (new LoanPolicy)->canIssueAnyLoan($user));
         Gate::define('issue-loan', fn ($user, $branchId) => (new LoanPolicy)->issueLoan($user, $branchId));
         Gate::define('return-loan', fn ($user, $branchId) => (new LoanPolicy)->returnLoan($user, $branchId));
+        Gate::define('view-transfers', fn ($user) => (new TransferPolicy)->viewAny($user));
+        Gate::define('initiate-transfer', fn ($user) => (new TransferPolicy)->initiate($user));
+        Gate::define('can-receive-transfers', fn ($user) => (new TransferPolicy)->canReceiveAny($user));
+        Gate::define('receive-transfer', fn ($user, $destinationBranchId) => (new TransferPolicy)->receive($user, $destinationBranchId));
         Gate::define('manage-transfers', fn ($user) => (new TransferPolicy)->markAsLost($user));
     }
 }

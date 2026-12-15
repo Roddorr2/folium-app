@@ -34,7 +34,7 @@
       </button>
 
       <button 
-        v-if="canAccess(['admin', 'network_librarian'])"
+        v-if="canAccess(['admin', 'network_librarian', 'librarian'])"
         type="button"
         role="tab"
         :aria-selected="activeModule === 'transfers'"

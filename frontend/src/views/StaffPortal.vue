@@ -299,15 +299,9 @@
       </div>
     </section>
 
-    <!-- Module 3: Interlibrary Transfers (Admin & Network Librarian) -->
-    <section v-else-if="activeModule === 'transfers' && canManageTransfers" class="space-y-6">
-      <div class="flex items-center justify-between">
-        <h3 class="text-base sm:text-lg font-bold font-serif text-[#1C241E]">Solicitudes de Transferencia Interbibliotecaria (ILL)</h3>
-      </div>
-
-      <div class="paper-card rounded-xl p-6 sm:p-8 border border-[#E3DAC9] text-xs text-[#4A584E] text-center py-12">
-        <p>No hay solicitudes de tránsito pendientes de aprobación en este momento.</p>
-      </div>
+    <!-- Module 3: Interlibrary Transfers (Admin, Network Librarian & Branch Librarian) -->
+    <section v-else-if="activeModule === 'transfers' && canManageTransfers">
+      <TransfersManagementView @transfer-received="$emit('transfer-received')" />
     </section>
 
     <!-- Module 4: Network Branches Management (Admin Only) -->
@@ -344,6 +338,7 @@ import { Plus, ArrowUpRight, ArrowDownLeft, Pencil, Trash2, BookOpen } from 'luc
 import StaffNavBar from '../components/StaffNavBar.vue';
 import BranchesManagementView from './BranchesManagementView.vue';
 import UsersManagementView from './UsersManagementView.vue';
+import TransfersManagementView from './TransfersManagementView.vue';
 import Forbidden403 from './Forbidden403.vue';
 import ConfirmModal from '../components/ConfirmModal.vue';
 import { useAuth } from '../composables/useAuth';
@@ -353,7 +348,7 @@ const props = defineProps({
   isLoading: { type: Boolean, default: false }
 });
 
-const emit = defineEmits(['openNewWorkModal', 'open-edit-modal', 'delete-work', 'processLoan', 'processReturn']);
+const emit = defineEmits(['openNewWorkModal', 'open-edit-modal', 'delete-work', 'processLoan', 'processReturn', 'transfer-received']);
 
 const route = useRoute();
 const router = useRouter();
@@ -361,7 +356,7 @@ const { canAccess } = useAuth();
 
 const canManageCatalog = computed(() => canAccess(['admin', 'cataloger']));
 const canOperateCirculation = computed(() => canAccess(['admin', 'librarian', 'network_librarian']));
-const canManageTransfers = computed(() => canAccess(['admin', 'network_librarian']));
+const canManageTransfers = computed(() => canAccess(['admin', 'network_librarian', 'librarian']));
 const canManageAdmin = computed(() => canAccess(['admin']));
 
 const canAccessModule = (mod) => {

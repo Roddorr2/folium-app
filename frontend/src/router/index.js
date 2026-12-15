@@ -53,7 +53,7 @@ const routes = [
     component: StaffPortal,
     meta: {
       requiresAuth: true,
-      allowedRoles: ['admin', 'network_librarian'],
+      allowedRoles: ['admin', 'network_librarian', 'librarian'],
       title: 'Red Multi-Sede ILL — Folium'
     }
   },

@@ -159,12 +159,34 @@ export const apiService = {
   },
 
   /**
-   * POST /transfers - Request Interlibrary Loan (ILL) transfer
+   * GET /transfers - Fetch transfer requests (scoped by role/branch on backend)
+   */
+  async getTransfers(params = {}) {
+    const cleanParams = Object.fromEntries(
+      Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')
+    );
+    const queryString = new URLSearchParams(cleanParams).toString();
+    const endpoint = queryString ? `/transfers?${queryString}` : '/transfers';
+    return request(endpoint, { method: 'GET' });
+  },
+
+  /**
+   * POST /transfers - Request Interlibrary Loan (ILL) transfer (RF5.2)
    */
   async createTransfer(transferData) {
     return request('/transfers', {
       method: 'POST',
       body: transferData,
+    });
+  },
+
+  /**
+   * POST /transfers/:id/receive - Confirm receipt of an in-transit transfer (RF5.3)
+   */
+  async receiveTransfer(id, payload = {}) {
+    return request(`/transfers/${id}/receive`, {
+      method: 'POST',
+      body: payload,
     });
   },
 

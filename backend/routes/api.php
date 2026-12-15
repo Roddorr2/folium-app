@@ -3,6 +3,7 @@
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BranchController;
 use App\Http\Controllers\LoanController;
+use App\Http\Controllers\TransferController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\WorkController;
 use App\Models\Language;
@@ -57,6 +58,8 @@ Route::prefix('v1')->group(function () {
 
         Route::post('/loans', [LoanController::class, 'store']);
         Route::post('/loans/return', [LoanController::class, 'returnByBarcode']);
-        Route::post('/transfers', fn () => response()->json(['status' => 'created', 'message' => 'Transferencia iniciada']));
+        Route::get('/transfers', [TransferController::class, 'index']);
+        Route::post('/transfers', [TransferController::class, 'store']);
+        Route::post('/transfers/{id}/receive', [TransferController::class, 'receive']);
     });
 });

@@ -1,0 +1,198 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Infrastructure\Persistence;
+
+use App\Domain\Contracts\TransferRepositoryInterface;
+use App\Models\Item;
+use App\Models\Transfer;
+use Illuminate\Support\Facades\DB;
+
+class EloquentTransferRepository implements TransferRepositoryInterface
+{
+    public function transaction(callable $callback): mixed
+    {
+        return DB::transaction($callback);
+    }
+
+    public function listTransfers(?string $status = null, string|int|null $branchId = null): array
+    {
+        $query = Transfer::with([
+            'item.manifestation.expression.work',
+            'originBranch',
+            'destinationBranch',
+            'requestedByUser',
+        ])->latest('id');
+
+        if ($status !== null && $status !== '' && $status !== 'all') {
+            $query->where('status', $status);
+        }
+
+        if ($branchId !== null) {
+            $scopedBranchId = (int) $branchId;
+            $query->where(function ($q) use ($scopedBranchId) {
+                $q->where('origin_branch_id', $scopedBranchId)
+                    ->orWhere('destination_branch_id', $scopedBranchId);
+            });
+        }
+
+        return $query->get()->map(fn (Transfer $transfer) => $this->mapTransfer($transfer))->all();
+    }
+
+    public function createTransferRequest(array $transferData): array
+    {
+        $transfer = Transfer::create([
+            'item_id' => $transferData['item_id'],
+            'origin_branch_id' => $transferData['origin_branch_id'],
+            'destination_branch_id' => $transferData['destination_branch_id'],
+            'user_id' => $transferData['user_id'] ?? null,
+            'requested_by_user_id' => $transferData['requested_by_user_id'] ?? null,
+            'status' => $transferData['status'] ?? 'in_transit',
+            'reason' => $transferData['reason'] ?? null,
+            'resolved_at' => $transferData['resolved_at'] ?? null,
+        ]);
+
+        $transfer->load([
+            'item.manifestation.expression.work',
+            'originBranch',
+            'destinationBranch',
+            'requestedByUser',
+        ]);
+
+        return $this->mapTransfer($transfer);
+    }
+
+    public function updateTransferStatus(string|int $transferId, string $status): bool
+    {
+        return Transfer::where('id', $transferId)->update(['status' => $status]) > 0;
+    }
+
+    public function transitionTransferStatusFrom(
+        string|int $transferId,
+        string $expectedStatus,
+        string $newStatus,
+        ?string $resolvedAt = null
+    ): bool {
+        $payload = ['status' => $newStatus];
+        if ($resolvedAt !== null) {
+            $payload['resolved_at'] = $resolvedAt;
+        }
+
+        return Transfer::where('id', $transferId)
+            ->where('status', $expectedStatus)
+            ->update($payload) === 1;
+    }
+
+    public function updateTransferStatusWithAudit(string|int $transferId, string $status, array $auditData): bool
+    {
+        return Transfer::where('id', $transferId)->update([
+            'status' => $status,
+            'reason' => $auditData['reason'] ?? null,
+            'resolved_at' => $auditData['resolved_at'] ?? now(),
+        ]) === 1;
+    }
+
+    public function findById(string|int $transferId): ?array
+    {
+        $transfer = Transfer::with([
+            'item.manifestation.expression.work',
+            'originBranch',
+            'destinationBranch',
+            'requestedByUser',
+        ])->find($transferId);
+
+        return $transfer ? $this->mapTransfer($transfer) : null;
+    }
+
+    public function findByIdForUpdate(string|int $transferId): ?array
+    {
+        $transfer = Transfer::where('id', $transferId)->lockForUpdate()->first();
+
+        if (! $transfer) {
+            return null;
+        }
+
+        $transfer->load([
+            'item.manifestation.expression.work',
+            'originBranch',
+            'destinationBranch',
+            'requestedByUser',
+        ]);
+
+        return $this->mapTransfer($transfer);
+    }
+
+    public function findItemByIdForUpdate(string|int $itemId): ?array
+    {
+        $item = Item::where('id', $itemId)->lockForUpdate()->first();
+
+        if (! $item) {
+            return null;
+        }
+
+        return [
+            'id' => $item->id,
+            'manifestation_id' => $item->manifestation_id,
+            'home_branch_id' => $item->home_branch_id,
+            'current_branch_id' => $item->current_branch_id,
+            'barcode' => $item->barcode,
+            'shelf_location' => $item->shelf_location,
+            'status' => $item->status,
+        ];
+    }
+
+    public function transitionItemStatusFrom(string|int $itemId, string $expectedStatus, string $newStatus): bool
+    {
+        return Item::where('id', $itemId)
+            ->where('status', $expectedStatus)
+            ->update(['status' => $newStatus]) === 1;
+    }
+
+    public function updateItemBranchAndStatus(
+        string|int $itemId,
+        string|int $newBranchId,
+        string $newStatus,
+        ?string $shelfLocation = null
+    ): bool {
+        $payload = [
+            'current_branch_id' => (int) $newBranchId,
+            'status' => $newStatus,
+        ];
+
+        if ($shelfLocation !== null) {
+            $payload['shelf_location'] = $shelfLocation;
+        }
+
+        return Item::where('id', $itemId)->update($payload) > 0;
+    }
+
+    /**
+     * @return array<string, mixed>
+     */
+    private function mapTransfer(Transfer $transfer): array
+    {
+        $item = $transfer->item;
+        $work = $item?->manifestation?->expression?->work;
+
+        return [
+            'id' => $transfer->id,
+            'item_id' => $transfer->item_id,
+            'barcode' => $item?->barcode,
+            'shelf_location' => $item?->shelf_location,
+            'item_status' => $item?->status,
+            'work_title' => $work?->title,
+            'origin_branch_id' => $transfer->origin_branch_id,
+            'origin_branch_name' => $transfer->originBranch?->name,
+            'destination_branch_id' => $transfer->destination_branch_id,
+            'destination_branch_name' => $transfer->destinationBranch?->name,
+            'user_id' => $transfer->user_id,
+            'requested_by_user_id' => $transfer->requested_by_user_id,
+            'requested_by_name' => $transfer->requestedByUser?->name,
+            'status' => $transfer->status,
+            'reason' => $transfer->reason,
+            'resolved_at' => $transfer->resolved_at?->toIso8601String(),
+            'created_at' => $transfer->created_at?->toIso8601String(),
+        ];
+    }
+}

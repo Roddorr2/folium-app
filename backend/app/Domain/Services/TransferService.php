@@ -8,9 +8,10 @@ use App\Domain\Contracts\NotifierInterface;
 use App\Domain\Contracts\TransferRepositoryInterface;
 use App\Domain\Contracts\TransferStrategyInterface;
 use App\Domain\Events\ItemLostInTransitEvent;
+use App\Domain\Exceptions\TransferConflictException;
+use App\Domain\Exceptions\TransferNotFoundException;
 use DateTimeImmutable;
 use DomainException;
-use Illuminate\Support\Facades\DB;
 
 class TransferService
 {
@@ -24,15 +25,57 @@ class TransferService
     ) {}
 
     /**
-     * Initiate transfer process for an item between branches.
+     * List transfer requests with optional status and branch visibility filter.
+     *
+     * @return array<int, array<string, mixed>>
      */
-    public function initiateTransfer(string|int $itemId, string|int $originBranchId, string|int $destinationBranchId): array
+    public function listTransfers(?string $status = null, string|int|null $branchId = null): array
     {
-        return DB::transaction(function () use ($itemId, $originBranchId, $destinationBranchId) {
+        return $this->repository->listTransfers($status, $branchId);
+    }
+
+    /**
+     * Initiate transfer process for an item between branches (RF5.2 / US4-02).
+     */
+    public function initiateTransfer(
+        string|int $itemId,
+        string|int|null $originBranchId,
+        string|int $destinationBranchId,
+        string|int|null $requestedByUserId = null,
+        string|int|null $beneficiaryUserId = null,
+        ?string $reason = null
+    ): array {
+        return $this->repository->transaction(function () use (
+            $itemId,
+            $originBranchId,
+            $destinationBranchId,
+            $requestedByUserId,
+            $beneficiaryUserId,
+            $reason
+        ): array {
+            $item = $this->repository->findItemByIdForUpdate($itemId);
+            if (! $item) {
+                throw new TransferNotFoundException("El ejemplar ID {$itemId} no existe.");
+            }
+
+            $currentStatus = (string) ($item['status'] ?? '');
+            if ($currentStatus !== 'available') {
+                throw new TransferConflictException("El ejemplar no está disponible para traslado (Estado actual: {$currentStatus}).");
+            }
+
+            $actualOriginBranchId = $item['current_branch_id'] ?? $item['home_branch_id'] ?? null;
+            if ($actualOriginBranchId === null) {
+                throw new TransferConflictException('El ejemplar no tiene una sede de origen asignada.');
+            }
+
+            if ($originBranchId !== null && (int) $originBranchId !== (int) $actualOriginBranchId) {
+                throw new TransferConflictException('La sede de origen indicada no coincide con la ubicación actual del ejemplar.');
+            }
+
             $selectedStrategy = null;
 
             foreach ($this->strategies as $strategy) {
-                if ($strategy instanceof TransferStrategyInterface && $strategy->supports($originBranchId, $destinationBranchId)) {
+                if ($strategy instanceof TransferStrategyInterface && $strategy->supports($actualOriginBranchId, $destinationBranchId)) {
                     $selectedStrategy = $strategy;
                     break;
                 }
@@ -42,48 +85,99 @@ class TransferService
                 throw new DomainException('No se encontró una estrategia válida para la transferencia solicitada.');
             }
 
-            $transferResult = $selectedStrategy->executeTransfer($itemId, $originBranchId, $destinationBranchId);
+            $transferResult = $selectedStrategy->executeTransfer($item['id'], $actualOriginBranchId, $destinationBranchId);
+            $isInTransit = (bool) ($transferResult['in_transit'] ?? false);
 
-            $record = $this->repository->createTransferRequest([
-                'item_id' => $itemId,
-                'origin_branch_id' => $originBranchId,
-                'destination_branch_id' => $destinationBranchId,
-                'status' => $transferResult['status'],
-            ]);
-
-            if ($transferResult['in_transit']) {
-                $this->repository->updateItemBranchAndStatus($itemId, $originBranchId, 'in_transit');
+            if ($isInTransit) {
+                $transitioned = $this->repository->transitionItemStatusFrom($item['id'], 'available', 'in_transit');
+                if (! $transitioned) {
+                    throw new TransferConflictException('El ejemplar ya no se encuentra disponible para iniciar el traslado.');
+                }
             }
 
-            return array_merge($record, ['detail' => $transferResult['message']]);
+            $now = (new DateTimeImmutable)->format('Y-m-d H:i:s');
+            $trimmedReason = $reason !== null ? trim($reason) : '';
+
+            $record = $this->repository->createTransferRequest([
+                'item_id' => $item['id'],
+                'origin_branch_id' => (int) $actualOriginBranchId,
+                'destination_branch_id' => (int) $destinationBranchId,
+                'user_id' => $beneficiaryUserId ?? $requestedByUserId,
+                'requested_by_user_id' => $requestedByUserId,
+                'status' => $transferResult['status'],
+                'reason' => $trimmedReason !== '' ? $trimmedReason : ($isInTransit ? 'ill_request' : 'same_branch_relocation'),
+                'resolved_at' => $isInTransit ? null : $now,
+            ]);
+
+            return array_merge($record, [
+                'item_status' => $isInTransit ? 'in_transit' : 'available',
+                'detail' => $transferResult['message'],
+            ]);
         });
     }
 
     /**
-     * Confirm receipt of item at destination branch.
+     * Confirm receipt of an in-transit item at its destination branch (RF5.3 / US4-03 / ILL-01).
+     *
+     * @param  (callable(int|string): void)|null  $authorizeDestination
      */
-    public function confirmReceipt(string|int $transferId, string|int $destinationBranchId): array
-    {
-        return DB::transaction(function () use ($transferId, $destinationBranchId) {
-            $transfer = $this->repository->findById($transferId);
+    public function confirmReceipt(
+        string|int $transferId,
+        string|int|null $destinationBranchId = null,
+        ?string $shelfLocation = null,
+        ?callable $authorizeDestination = null
+    ): array {
+        return $this->repository->transaction(function () use (
+            $transferId,
+            $destinationBranchId,
+            $shelfLocation,
+            $authorizeDestination
+        ): array {
+            $transfer = $this->repository->findByIdForUpdate($transferId);
             if (! $transfer) {
-                throw new DomainException("La solicitud de transferencia {$transferId} no existe.");
+                throw new TransferNotFoundException("La solicitud de transferencia {$transferId} no existe.");
             }
 
-            if ($transfer['status'] !== 'in_transit') {
-                throw new DomainException("La transferencia debe estar en estado 'in_transit' para ser confirmada.");
+            $expectedDestinationBranchId = (int) $transfer['destination_branch_id'];
+
+            if ($authorizeDestination !== null) {
+                $authorizeDestination($expectedDestinationBranchId);
             }
 
-            $this->repository->updateTransferStatus($transferId, 'completed');
-            $this->repository->updateItemBranchAndStatus($transfer['item_id'], $destinationBranchId, 'available');
+            if ($destinationBranchId !== null && (int) $destinationBranchId !== $expectedDestinationBranchId) {
+                throw new TransferConflictException('La sede receptora no coincide con la sede de destino registrada en la transferencia.');
+            }
 
-            return [
-                'transfer_id' => $transferId,
-                'item_id' => $transfer['item_id'],
-                'new_branch_id' => $destinationBranchId,
-                'status' => 'available',
+            if (($transfer['status'] ?? '') !== 'in_transit') {
+                throw new TransferConflictException("La transferencia debe estar en estado 'in_transit' para confirmar recepción (Estado actual: {$transfer['status']}).");
+            }
+
+            $now = (new DateTimeImmutable)->format('Y-m-d H:i:s');
+            $transitioned = $this->repository->transitionTransferStatusFrom($transferId, 'in_transit', 'completed', $now);
+            if (! $transitioned) {
+                throw new TransferConflictException("La transferencia {$transferId} ya fue confirmada o cerrada anteriormente.");
+            }
+
+            $cleanShelfLocation = $shelfLocation !== null && trim($shelfLocation) !== '' ? trim($shelfLocation) : null;
+            $this->repository->updateItemBranchAndStatus(
+                $transfer['item_id'],
+                $expectedDestinationBranchId,
+                'available',
+                $cleanShelfLocation
+            );
+
+            $updated = $this->repository->findById($transferId) ?? $transfer;
+
+            return array_merge($updated, [
+                'transfer_id' => (int) $transferId,
+                'item_id' => (int) $transfer['item_id'],
+                'new_branch_id' => $expectedDestinationBranchId,
+                'status' => 'completed',
+                'item_status' => 'available',
+                'shelf_location' => $cleanShelfLocation ?? ($updated['shelf_location'] ?? null),
+                'resolved_at' => $updated['resolved_at'] ?? $now,
                 'message' => 'Ejemplar recibido exitosamente en la sede de destino y disponible para préstamo.',
-            ];
+            ]);
         });
     }
 
@@ -92,14 +186,14 @@ class TransferService
      */
     public function markAsLost(string|int $transferId, string $reason, string|int $reportedByUserId): array
     {
-        return DB::transaction(function () use ($transferId, $reason, $reportedByUserId) {
-            $transfer = $this->repository->findById($transferId);
+        return $this->repository->transaction(function () use ($transferId, $reason, $reportedByUserId): array {
+            $transfer = $this->repository->findByIdForUpdate($transferId);
             if (! $transfer) {
-                throw new DomainException("La solicitud de transferencia ID {$transferId} no fue encontrada.");
+                throw new TransferNotFoundException("La solicitud de transferencia ID {$transferId} no fue encontrada.");
             }
 
             if (! in_array($transfer['status'], ['in_transit', 'pending'], true)) {
-                throw new DomainException("Solo se pueden declarar extravíos para transferencias en estado 'in_transit' o 'pending'.");
+                throw new TransferConflictException("Solo se pueden declarar extravíos para transferencias en estado 'in_transit' o 'pending'.");
             }
 
             $now = (new DateTimeImmutable)->format('Y-m-d H:i:s');

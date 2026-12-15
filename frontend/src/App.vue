@@ -47,6 +47,7 @@
         @delete-work="handleDeleteWork"
         @processLoan="handleProcessLoan"
         @processReturn="handleProcessReturn"
+        @transfer-received="loadWorksFromApi"
       />
 
       <!-- Portal 3: Acceso Denegado (403 RBAC) -->
@@ -314,8 +315,33 @@ const openWorkDetail = (work) => {
   isWorkDetailOpen.value = true;
 };
 
+const findTransferableItemForWork = (work) => {
+  let fallback = null;
+  for (const expr of work?.expressions || []) {
+    for (const manif of expr?.manifestations || []) {
+      for (const item of manif?.items || []) {
+        const status = String(item?.status || '').toLowerCase();
+        if (status !== 'available' && status !== 'disponible') continue;
+        const itemBranchId = Number(item?.current_branch_id ?? item?.branch_id ?? item?.branchId ?? item?.home_branch_id ?? 0);
+        if (itemBranchId && itemBranchId !== Number(currentBranchId.value)) {
+          return { item, manifestation: manif };
+        }
+        if (!fallback) {
+          fallback = { item, manifestation: manif };
+        }
+      }
+    }
+  }
+  return fallback;
+};
+
 const openIllModal = (work) => {
-  illTargetData.value = { work };
+  const match = findTransferableItemForWork(work);
+  illTargetData.value = {
+    work,
+    item: match?.item || null,
+    manifestation: match?.manifestation || null
+  };
   isIllModalOpen.value = true;
 };
 
@@ -324,25 +350,75 @@ const handleOpenIllFromModal = (data) => {
   isIllModalOpen.value = true;
 };
 
-const handleConfirmIllTransfer = (transferPayload) => {
-  const trackingCode = `ILL-2026-${Math.floor(1000 + Math.random() * 9000)}`;
-  illTransfers.value.unshift({
-    id: Date.now(),
-    trackingCode,
-    workTitle: transferPayload.work?.title || 'Obra Solicitada',
-    originBranch: transferPayload.originBranch,
-    targetBranch: transferPayload.targetBranch,
-    date: 'Justo ahora'
-  });
+const handleConfirmIllTransfer = async (transferPayload) => {
+  if (!currentUser.value) {
+    transferPayload.onDone?.();
+    isIllModalOpen.value = false;
+    isLoginModalOpen.value = true;
+    addToast({
+      title: 'Inicio de Sesión Requerido',
+      message: 'Inicia sesión para solicitar un traslado interbibliotecario.',
+      type: 'info',
+      tag: 'Transferencia'
+    });
+    return;
+  }
 
-  addToast({
-    title: `Préstamo ILL Solicitado (${trackingCode})`,
-    message: `Despacho programado hacia la sede seleccionada.`,
-    type: 'ill',
-    tag: 'Transferencia'
-  });
+  const itemId = transferPayload.itemId || transferPayload.item?.id;
+  const destinationBranchId = transferPayload.destinationBranchId || currentBranchId.value;
+  if (!itemId) {
+    transferPayload.onDone?.();
+    addToast({
+      title: 'Sin Ejemplar Disponible',
+      message: 'No se encontró un ejemplar físico disponible para solicitar el traslado.',
+      type: 'error',
+      tag: 'Transferencia'
+    });
+    return;
+  }
 
-  isIllModalOpen.value = false;
+  try {
+    const res = await apiService.createTransfer({
+      item_id: Number(itemId),
+      origin_branch_id: transferPayload.originBranchId ? Number(transferPayload.originBranchId) : undefined,
+      destination_branch_id: Number(destinationBranchId),
+      reason: transferPayload.note || undefined
+    });
+
+    const created = res?.data || {};
+    const trackingCode = `ILL-#${created.id ?? 'NEW'}`;
+    illTransfers.value.unshift({
+      id: created.id || Date.now(),
+      trackingCode,
+      workTitle: created.work_title || transferPayload.work?.title || 'Obra Solicitada',
+      originBranch: created.origin_branch_name || transferPayload.originBranch,
+      targetBranch: created.destination_branch_name || transferPayload.targetBranch,
+      date: 'Justo ahora'
+    });
+
+    addToast({
+      title: `Traslado Solicitado (${trackingCode})`,
+      message: res?.message || 'Despacho programado hacia la sede seleccionada.',
+      type: 'ill',
+      tag: 'Transferencia'
+    });
+
+    transferPayload.onSuccess?.();
+    isIllModalOpen.value = false;
+    await loadWorksFromApi();
+  } catch (err) {
+    const validationErrors = err?.data?.errors
+      ? Object.values(err.data.errors).flat()[0]
+      : null;
+    addToast({
+      title: 'Error en Solicitud ILL',
+      message: err?.data?.message || validationErrors || err?.message || 'No fue posible registrar la transferencia.',
+      type: 'error',
+      tag: 'Transferencia'
+    });
+  } finally {
+    transferPayload.onDone?.();
+  }
 };
 
 const handleNotifyAvailability = (payload) => {
