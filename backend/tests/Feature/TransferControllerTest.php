@@ -5,12 +5,14 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Domain\Contracts\TransferRepositoryInterface;
+use App\Domain\Events\ItemLostInTransitEvent;
 use App\Infrastructure\Persistence\EloquentTransferRepository;
 use App\Models\Item;
 use App\Models\Transfer;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
 use Laravel\Sanctum\Sanctum;
 use PHPUnit\Framework\Attributes\Test;
 use RuntimeException;
@@ -32,6 +34,7 @@ class TransferControllerTest extends TestCase
         $this->getJson('/api/v1/transfers')->assertStatus(401);
         $this->postJson('/api/v1/transfers', ['item_id' => 1, 'destination_branch_id' => 2])->assertStatus(401);
         $this->postJson('/api/v1/transfers/1/receive')->assertStatus(401);
+        $this->postJson('/api/v1/transfers/1/mark-lost', ['reason' => 'Extraviado en ruta'])->assertStatus(401);
     }
 
     #[Test]
@@ -104,6 +107,7 @@ class TransferControllerTest extends TestCase
         $networkLibrarian = User::where('email', 'network.librarian@folium.org')->firstOrFail();
         $loanedItem = Item::where('barcode', 'CASA-C1')->firstOrFail(); // status = loaned
         $availableItem = Item::where('barcode', 'CAS-N1')->firstOrFail(); // branch 1
+        $initialTransferCount = Transfer::count();
         Sanctum::actingAs($networkLibrarian);
 
         // Loaned item -> 409
@@ -130,7 +134,7 @@ class TransferControllerTest extends TestCase
             ->assertJsonPath('code', 'resource_not_found');
 
         $this->assertDatabaseHas('items', ['id' => $availableItem->id, 'status' => 'available']);
-        $this->assertDatabaseCount('transfers', 0);
+        $this->assertDatabaseCount('transfers', $initialTransferCount);
     }
 
     #[Test]
@@ -264,6 +268,7 @@ class TransferControllerTest extends TestCase
     {
         $reader = User::where('email', 'reader@folium.org')->firstOrFail();
         $item = Item::where('barcode', 'CAS-N1')->firstOrFail();
+        $initialTransferCount = Transfer::count();
         Sanctum::actingAs($reader);
 
         $this->app->bind(TransferRepositoryInterface::class, function () {
@@ -282,6 +287,155 @@ class TransferControllerTest extends TestCase
         ])->assertStatus(500);
 
         $this->assertDatabaseHas('items', ['id' => $item->id, 'status' => 'available']);
-        $this->assertDatabaseCount('transfers', 0);
+        $this->assertDatabaseCount('transfers', $initialTransferCount);
+    }
+
+    #[Test]
+    public function network_librarian_can_declare_transfer_lost_and_dispatch_event_atomically(): void
+    {
+        Event::fake([ItemLostInTransitEvent::class]);
+
+        $reader = User::where('email', 'reader@folium.org')->firstOrFail();
+        $networkLibrarian = User::where('email', 'network.librarian@folium.org')->firstOrFail();
+        $item = Item::where('barcode', 'CAS-N1')->firstOrFail(); // branch 1 (Lima)
+
+        // 1. Reader requests transfer 1 -> 3 (in_transit)
+        Sanctum::actingAs($reader);
+        $transferId = $this->postJson('/api/v1/transfers', [
+            'item_id' => $item->id,
+            'destination_branch_id' => 3,
+        ])->assertStatus(201)->json('data.id');
+
+        // 2. Network librarian declares item lost in transit (RF5.6 / US4-04 / ILL-02)
+        Sanctum::actingAs($networkLibrarian);
+        $reason = 'Valija intersede sin registro de arribo tras 15 días en tránsito.';
+        $response = $this->postJson("/api/v1/transfers/{$transferId}/mark-lost", [
+            'reason' => $reason,
+        ]);
+
+        $response->assertStatus(200)
+            ->assertJsonPath('status', 'failed')
+            ->assertJsonPath('data.id', $transferId)
+            ->assertJsonPath('data.itemId', $item->id)
+            ->assertJsonPath('data.status', 'failed')
+            ->assertJsonPath('data.itemStatus', 'lost')
+            ->assertJsonPath('data.reason', $reason)
+            ->assertJsonPath('data.reportedBy.id', $networkLibrarian->id)
+            ->assertJsonPath('data.reportedBy.name', $networkLibrarian->name);
+
+        $this->assertNotNull($response->json('data.resolvedAt'));
+        $this->assertArrayNotHasKey('created_at', $response->json('data'));
+        $this->assertArrayNotHasKey('reported_by_user_id', $response->json('data'));
+
+        $this->assertDatabaseHas('items', [
+            'id' => $item->id,
+            'current_branch_id' => 1,
+            'status' => 'lost',
+        ]);
+
+        $this->assertDatabaseHas('transfers', [
+            'id' => $transferId,
+            'status' => 'failed',
+            'reason' => $reason,
+            'reported_by_user_id' => $networkLibrarian->id,
+        ]);
+
+        Event::assertDispatched(ItemLostInTransitEvent::class, function (ItemLostInTransitEvent $event) use ($transferId, $item, $reader, $networkLibrarian, $reason) {
+            return (int) $event->transferId === (int) $transferId
+                && (int) $event->itemId === (int) $item->id
+                && (int) $event->affectedUserId === (int) $reader->id
+                && (int) $event->reportedByUserId === (int) $networkLibrarian->id
+                && $event->reason === $reason;
+        });
+
+        // 3. Subsequent mark-lost or receive attempts must be rejected with 409 Conflict
+        $this->postJson("/api/v1/transfers/{$transferId}/mark-lost", [
+            'reason' => 'Intento duplicado de cierre.',
+        ])->assertStatus(409)
+            ->assertJsonPath('code', 'transfer_conflict');
+
+        $this->postJson("/api/v1/transfers/{$transferId}/receive")
+            ->assertStatus(409)
+            ->assertJsonPath('code', 'transfer_conflict');
+    }
+
+    #[Test]
+    public function only_admin_and_network_librarian_can_declare_transfer_lost_and_reason_is_validated(): void
+    {
+        $reader = User::where('email', 'reader@folium.org')->firstOrFail();
+        $cataloger = User::where('email', 'cataloger@folium.org')->firstOrFail();
+        $localLibrarian = User::where('email', 'librarian.cusco@folium.org')->firstOrFail();
+        $admin = User::where('email', 'admin@folium.org')->firstOrFail();
+        $item = Item::where('barcode', 'CAS-N1')->firstOrFail();
+
+        Sanctum::actingAs($reader);
+        $transferId = $this->postJson('/api/v1/transfers', [
+            'item_id' => $item->id,
+            'destination_branch_id' => 3,
+        ])->assertStatus(201)->json('data.id');
+
+        // Reader, cataloger, and local librarian are forbidden (403)
+        foreach ([$reader, $cataloger, $localLibrarian] as $forbiddenUser) {
+            Sanctum::actingAs($forbiddenUser);
+            $this->postJson("/api/v1/transfers/{$transferId}/mark-lost", [
+                'reason' => 'Intento no autorizado de extravío.',
+            ])->assertStatus(403);
+        }
+
+        // Admin validation: empty or too-short reason -> 422
+        Sanctum::actingAs($admin);
+        $this->postJson("/api/v1/transfers/{$transferId}/mark-lost", ['reason' => ''])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['reason']);
+
+        $this->postJson("/api/v1/transfers/{$transferId}/mark-lost", ['reason' => 'abc'])
+            ->assertStatus(422)
+            ->assertJsonValidationErrors(['reason']);
+
+        // Non-existent transfer -> 404
+        $this->postJson('/api/v1/transfers/999999/mark-lost', [
+            'reason' => 'Transferencia inexistente.',
+        ])->assertStatus(404)
+            ->assertJsonPath('code', 'resource_not_found');
+
+        // Original transfer & item must remain untouched in_transit
+        $this->assertDatabaseHas('transfers', ['id' => $transferId, 'status' => 'in_transit']);
+        $this->assertDatabaseHas('items', ['id' => $item->id, 'status' => 'in_transit']);
+    }
+
+    #[Test]
+    public function mark_lost_rolls_back_transfer_status_if_item_update_fails(): void
+    {
+        $reader = User::where('email', 'reader@folium.org')->firstOrFail();
+        $admin = User::where('email', 'admin@folium.org')->firstOrFail();
+        $item = Item::where('barcode', 'CAS-N1')->firstOrFail();
+
+        Sanctum::actingAs($reader);
+        $transferId = $this->postJson('/api/v1/transfers', [
+            'item_id' => $item->id,
+            'destination_branch_id' => 3,
+        ])->assertStatus(201)->json('data.id');
+
+        $this->app->bind(TransferRepositoryInterface::class, function () {
+            return new class extends EloquentTransferRepository
+            {
+                public function updateItemBranchAndStatus(
+                    string|int $itemId,
+                    string|int $newBranchId,
+                    string $newStatus,
+                    ?string $shelfLocation = null
+                ): bool {
+                    throw new RuntimeException('Simulated item status update failure');
+                }
+            };
+        });
+
+        Sanctum::actingAs($admin);
+        $this->postJson("/api/v1/transfers/{$transferId}/mark-lost", [
+            'reason' => 'Fallo simulado de persistencia en ítem.',
+        ])->assertStatus(500);
+
+        $this->assertDatabaseHas('transfers', ['id' => $transferId, 'status' => 'in_transit']);
+        $this->assertDatabaseHas('items', ['id' => $item->id, 'status' => 'in_transit']);
     }
 }

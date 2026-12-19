@@ -37,4 +37,11 @@ interface TransferRepositoryInterface
         string $newStatus,
         ?string $shelfLocation = null
     ): bool;
+
+    /**
+     * Cancel any active/pending reservations attached to a lost item and return affected user IDs.
+     *
+     * @return array<int, int|string>
+     */
+    public function cancelActiveReservationsForItem(string|int $itemId, string $reason): array;
 }

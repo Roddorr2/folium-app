@@ -465,6 +465,15 @@ components:
             name:
               type: [string, "null"]
               example: Investigador Botánico Lector
+        reportedBy:
+          type: [object, "null"]
+          properties:
+            id:
+              type: integer
+              example: 2
+            name:
+              type: [string, "null"]
+              example: Coordinador de Red Bibliotecaria
         status:
           type: string
           enum: [pending, in_transit, completed, failed, lost]
@@ -1589,3 +1598,56 @@ paths:
           description: La transferencia no está en estado in_transit o ya fue confirmada
         '422':
           description: Error de validación
+
+  /transfers/{id}/mark-lost:
+    post:
+      tags: [Circulación e ILL]
+      summary: Declarar extravío o incidencia en tránsito de una transferencia (ILL)
+      description: "Resuelve incidencias de transporte (RF5.6 / US4-04 / ILL-02) cambiando atómicamente la transferencia a failed y el ejemplar a lost, registrando el motivo y el usuario que reporta, cancelando reservas asociadas si existen y despachando el evento ItemLostInTransitEvent. Exclusivo para admin y network_librarian."
+      operationId: markTransferLost
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [reason]
+              properties:
+                reason:
+                  type: string
+                  minLength: 5
+                  maxLength: 500
+                  example: Valija intersede sin registro de arribo tras 15 días en tránsito.
+      responses:
+        '200':
+          description: Incidencia procesada, transferencia marcada como failed y ejemplar como lost
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: failed
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/TransferDetailResource'
+        '401':
+          description: No autenticado
+        '403':
+          description: "Rol sin permiso para declarar extravíos (requiere admin o network_librarian)"
+        '404':
+          description: Solicitud de transferencia no encontrada
+        '409':
+          description: "La transferencia no está en estado in_transit o pending, o ya fue resuelta"
+        '422':
+          description: "Error de validación (motivo faltante o menor a 5 caracteres)"

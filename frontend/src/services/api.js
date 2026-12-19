@@ -191,6 +191,16 @@ export const apiService = {
   },
 
   /**
+   * POST /transfers/:id/mark-lost - Declare transit loss / incident (RF5.6 / US4-04)
+   */
+  async markTransferLost(id, payload) {
+    return request(`/transfers/${id}/mark-lost`, {
+      method: 'POST',
+      body: payload,
+    });
+  },
+
+  /**
    * POST /loans - Create local physical loan
    */
   async createLoan(loanData) {

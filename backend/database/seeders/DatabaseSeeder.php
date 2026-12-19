@@ -19,6 +19,7 @@ class DatabaseSeeder extends Seeder
             ManifestationSeeder::class,
             ItemSeeder::class,
             UserSeeder::class,
+            TransferSeeder::class,
         ]);
     }
 }
