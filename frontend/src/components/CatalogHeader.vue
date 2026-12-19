@@ -165,11 +165,11 @@ defineEmits(['change-branch', 'navigate', 'open-login', 'logout']);
 
 const userShortLabel = computed(() => {
   if (!props.currentUser) return '';
-  return props.currentUser.short_name || props.currentUser.name || '';
+  return props.currentUser.shortName || props.currentUser.name || '';
 });
 
 const formattedUserRole = computed(() => {
   if (!props.currentUser) return '';
-  return props.currentUser.role?.display_name || props.currentUser.role?.name || 'Lector';
+  return props.currentUser.role?.displayName || props.currentUser.role?.key || 'Lector';
 });
 </script>

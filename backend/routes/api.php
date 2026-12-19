@@ -2,11 +2,11 @@
 
 use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BranchController;
+use App\Http\Controllers\LanguageController;
 use App\Http\Controllers\LoanController;
 use App\Http\Controllers\TransferController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\WorkController;
-use App\Models\Language;
 use Illuminate\Support\Facades\Route;
 
 /*
@@ -31,7 +31,7 @@ Route::prefix('v1')->group(function () {
     Route::get('/branches/{id}', [BranchController::class, 'show']);
 
     // Languages Endpoint
-    Route::get('/languages', fn () => response()->json(['status' => 'success', 'data' => Language::where('is_active', true)->get()]));
+    Route::get('/languages', [LanguageController::class, 'index']);
 
     // Protected Routes (Sanctum Auth Required)
     Route::middleware('auth:sanctum')->group(function () {

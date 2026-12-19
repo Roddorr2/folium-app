@@ -58,9 +58,9 @@ components:
             items:
               type: string
 
-    RoleResource:
+    RoleSummaryResource:
       type: object
-      required: [id, key, name, display_name, short_label, badge_variant]
+      required: [id, key, displayName, shortLabel, badgeVariant]
       properties:
         id:
           type: integer
@@ -69,16 +69,13 @@ components:
           type: string
           enum: [admin, cataloger, librarian, network_librarian, reader]
           example: admin
-        name:
-          type: string
-          example: admin
-        display_name:
+        displayName:
           type: string
           example: Administrador General
-        short_label:
+        shortLabel:
           type: string
           example: Admin
-        badge_variant:
+        badgeVariant:
           type: string
           enum: [forest, emerald, copper, crimson, stone]
           example: forest
@@ -86,9 +83,20 @@ components:
           type: [string, "null"]
           example: Acceso total a la red de bibliotecas y configuración del sistema.
 
-    BranchSummary:
+    BranchRef:
       type: object
       required: [id, name]
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: Sede Lima Central
+
+    BranchSummaryResource:
+      type: object
+      required: [id, name, itemsCount]
       properties:
         id:
           type: integer
@@ -105,13 +113,118 @@ components:
         phone:
           type: [string, "null"]
           example: (01) 513-6900
-        items_count:
+        itemsCount:
           type: integer
           example: 12
 
-    UserResource:
+    BranchItemSummaryResource:
       type: object
-      required: [id, name, short_name, initials, email, role_id, role]
+      required: [id, barcode, status]
+      properties:
+        id:
+          type: integer
+          example: 3
+        barcode:
+          type: string
+          example: CAS-N1
+        shelfLocation:
+          type: [string, "null"]
+          example: ESTANTE-A04
+        status:
+          type: string
+          enum: [available, loaned, reserved, in_transit, lost]
+          example: available
+        workId:
+          type: [integer, "null"]
+          example: 101
+        workTitle:
+          type: [string, "null"]
+          example: Cien años de soledad
+        format:
+          type: [string, "null"]
+          example: Tapa Dura Conmemorativa
+
+    BranchDetailResource:
+      type: object
+      required: [id, name, itemsCount, items]
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: Sede Lima Central
+        city:
+          type: [string, "null"]
+          example: Lima
+        address:
+          type: [string, "null"]
+          example: Av. Abancay cdra. 4
+        phone:
+          type: [string, "null"]
+          example: (01) 513-6900
+        itemsCount:
+          type: integer
+          example: 12
+        items:
+          type: array
+          items:
+            $ref: '#/components/schemas/BranchItemSummaryResource'
+
+    UserSummaryResource:
+      type: object
+      required: [id, name, shortName, initials, email, isSuspended, role]
+      properties:
+        id:
+          type: integer
+          example: 3
+        name:
+          type: string
+          example: Bibliotecario Sede Lima
+        shortName:
+          type: string
+          example: Bibliotecario S.
+        initials:
+          type: string
+          example: BS
+        email:
+          type: string
+          format: email
+          example: librarian.lima@folium.org
+        dni:
+          type: [string, "null"]
+          example: "00300400"
+        isSuspended:
+          type: boolean
+          example: false
+        role:
+          type: [object, "null"]
+          properties:
+            id:
+              type: integer
+              example: 3
+            key:
+              type: string
+              enum: [admin, cataloger, librarian, network_librarian, reader]
+              example: librarian
+            displayName:
+              type: string
+              example: Bibliotecario de Sede
+            shortLabel:
+              type: string
+              example: Bibliotecario
+            badgeVariant:
+              type: string
+              enum: [forest, emerald, copper, crimson, stone]
+              example: copper
+        branch:
+          oneOf:
+            - $ref: '#/components/schemas/BranchRef'
+            - type: "null"
+
+    UserDetailResource:
+      type: object
+      required: [id, name, shortName, initials, email, isSuspended, role]
       properties:
         id:
           type: integer
@@ -119,7 +232,7 @@ components:
         name:
           type: string
           example: Directora Elena Vásquez
-        short_name:
+        shortName:
           type: string
           example: Directora E.
         initials:
@@ -132,22 +245,39 @@ components:
         dni:
           type: [string, "null"]
           example: "40112233"
-        role_id:
-          type: integer
-          example: 1
-        branch_id:
-          type: [integer, "null"]
-          example: 1
+        isSuspended:
+          type: boolean
+          example: false
+        suspendedUntil:
+          type: [string, "null"]
+          format: date-time
+          example: null
         role:
-          $ref: '#/components/schemas/RoleResource'
+          oneOf:
+            - $ref: '#/components/schemas/RoleSummaryResource'
+            - type: "null"
         branch:
           oneOf:
-            - $ref: '#/components/schemas/BranchSummary'
+            - type: object
+              required: [id, name]
+              properties:
+                id:
+                  type: integer
+                  example: 1
+                name:
+                  type: string
+                  example: Sede Lima Central
+                city:
+                  type: [string, "null"]
+                  example: Lima
+                address:
+                  type: [string, "null"]
+                  example: Av. Abancay cdra. 4
             - type: "null"
 
-    LanguageResource:
+    LanguageSummaryResource:
       type: object
-      required: [id, code, name, native_name, is_active]
+      required: [id, code, name, nativeName]
       properties:
         id:
           type: integer
@@ -158,67 +288,88 @@ components:
         name:
           type: string
           example: Spanish
-        native_name:
+        nativeName:
           type: string
           example: Español
         script:
-          type: string
+          type: [string, "null"]
           example: Latn
-        is_active:
-          type: boolean
-          example: true
+
+    AuthorSummaryResource:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: Gabriel García Márquez
+
+    SubjectSummaryResource:
+      type: object
+      required: [id, name]
+      properties:
+        id:
+          type: integer
+          example: 1
+        name:
+          type: string
+          example: Realismo Mágico
 
     ItemResource:
       type: object
-      required: [id, manifestation_id, barcode, status]
+      required: [id, barcode, status, homeBranchId]
       properties:
         id:
           type: integer
           example: 10
-        manifestation_id:
-          type: integer
-          example: 1
-        home_branch_id:
-          type: integer
-          example: 1
-        current_branch_id:
-          type: integer
-          example: 1
-        branch_id:
-          type: integer
-          example: 1
-        branch_name:
-          type: [string, "null"]
-          example: Sede Lima Central
         barcode:
           type: string
           example: CAS-N1
-        shelf_location:
+        shelfLocation:
           type: [string, "null"]
           example: ESTANTE-A04
         status:
           type: string
           enum: [available, loaned, reserved, in_transit, lost]
           example: available
-        branch:
-          $ref: '#/components/schemas/BranchSummary'
+        homeBranchId:
+          type: integer
+          example: 1
+        currentBranch:
+          oneOf:
+            - $ref: '#/components/schemas/BranchRef'
+            - type: "null"
 
-    LoanResource:
+    LoanDetailResource:
       type: object
-      required: [id, item_id, barcode, user_id, due_date, item_status]
+      required: [id, itemId, barcode, dueDate, itemStatus]
       properties:
         id:
           type: integer
           example: 1
-        item_id:
+        itemId:
           type: integer
           example: 3
         barcode:
           type: [string, "null"]
           example: CAS-N1
-        user_id:
-          type: integer
-          example: 6
+        checkoutBranchId:
+          type: [integer, "null"]
+          example: 1
+        dueDate:
+          type: string
+          format: date
+          example: "2026-12-17"
+        returnedAt:
+          type: [string, "null"]
+          format: date-time
+          example: null
+        itemStatus:
+          type: string
+          enum: [available, loaned, reserved, in_transit, lost]
+          example: loaned
         borrower:
           type: [object, "null"]
           properties:
@@ -234,123 +385,34 @@ components:
             dni:
               type: [string, "null"]
               example: "00600700"
-        checkout_branch_id:
-          type: [integer, "null"]
-          example: 1
-        due_date:
-          type: string
-          format: date
-          example: "2026-12-17"
-        returned_at:
-          type: [string, "null"]
-          format: date-time
-          example: null
-        item_status:
-          type: string
-          enum: [available, loaned, reserved, in_transit, lost]
-          example: loaned
-        created_at:
-          type: [string, "null"]
-          format: date-time
-          example: "2026-12-03T13:15:00+00:00"
 
-    LoanReturnResource:
+    TransferSummaryResource:
       type: object
-      required: [loan_id, item_id, returned_at, status, item_status, repatriation_required, overdue_days, suspension_applied]
-      properties:
-        loan_id:
-          type: integer
-          example: 1
-        item_id:
-          type: integer
-          example: 3
-        barcode:
-          type: [string, "null"]
-          example: CAS-N1
-        user_id:
-          type: [integer, "null"]
-          example: 6
-        due_date:
-          type: [string, "null"]
-          format: date
-          example: "2026-12-17"
-        returned_at:
-          type: string
-          format: date-time
-          example: "2026-12-05T15:30:00+00:00"
-        status:
-          type: string
-          example: returned
-        item_status:
-          type: string
-          enum: [available, in_transit, reserved]
-          example: in_transit
-        repatriation_required:
-          type: boolean
-          example: true
-        receiving_branch_id:
-          type: [integer, "null"]
-          example: 3
-        home_branch_id:
-          type: [integer, "null"]
-          example: 1
-        overdue_days:
-          type: integer
-          example: 0
-        suspension_applied:
-          type: boolean
-          example: false
-        suspended_until:
-          type: [string, "null"]
-          format: date-time
-          example: null
-        transfer:
-          type: [object, "null"]
-
-    TransferResource:
-      type: object
-      required: [id, item_id, origin_branch_id, destination_branch_id, status]
+      required: [id, itemId, status]
       properties:
         id:
           type: integer
           example: 1
-        item_id:
+        itemId:
           type: integer
           example: 3
         barcode:
           type: [string, "null"]
           example: CAS-N1
-        work_title:
+        workTitle:
           type: [string, "null"]
           example: Cien años de soledad
-        shelf_location:
+        shelfLocation:
           type: [string, "null"]
           example: ESTANTE-C99
-        item_status:
-          type: [string, "null"]
-          enum: [available, loaned, reserved, in_transit, lost, null]
-          example: in_transit
-        origin_branch_id:
-          type: [integer, "null"]
-          example: 1
-        origin_branch_name:
-          type: [string, "null"]
-          example: Sede Lima Central
-        destination_branch_id:
-          type: [integer, "null"]
-          example: 3
-        destination_branch_name:
-          type: [string, "null"]
-          example: Sede Cusco
-        user_id:
-          type: [integer, "null"]
-          example: 6
-        requested_by_user_id:
-          type: [integer, "null"]
-          example: 6
-        requested_by_name:
-          type: [string, "null"]
-          example: Investigador Botánico Lector
+        originBranch:
+          oneOf:
+            - $ref: '#/components/schemas/BranchRef'
+            - type: "null"
+        destinationBranch:
+          oneOf:
+            - $ref: '#/components/schemas/BranchRef'
+            - type: "null"
         status:
           type: string
           enum: [pending, in_transit, completed, failed, lost]
@@ -358,23 +420,120 @@ components:
         reason:
           type: [string, "null"]
           example: ill_request
-        resolved_at:
+        resolvedAt:
           type: [string, "null"]
           format: date-time
           example: null
-        created_at:
-          type: [string, "null"]
-          format: date-time
-          example: "2026-12-15T10:40:00+00:00"
 
-    ManifestationResource:
+    TransferDetailResource:
       type: object
-      required: [id, expression_id, format]
+      required: [id, itemId, status]
       properties:
         id:
           type: integer
           example: 1
-        expression_id:
+        itemId:
+          type: integer
+          example: 3
+        barcode:
+          type: [string, "null"]
+          example: CAS-N1
+        workTitle:
+          type: [string, "null"]
+          example: Cien años de soledad
+        shelfLocation:
+          type: [string, "null"]
+          example: ESTANTE-C99
+        itemStatus:
+          type: [string, "null"]
+          enum: [available, loaned, reserved, in_transit, lost, null]
+          example: available
+        originBranch:
+          oneOf:
+            - $ref: '#/components/schemas/BranchRef'
+            - type: "null"
+        destinationBranch:
+          oneOf:
+            - $ref: '#/components/schemas/BranchRef'
+            - type: "null"
+        requestedBy:
+          type: [object, "null"]
+          properties:
+            id:
+              type: integer
+              example: 6
+            name:
+              type: [string, "null"]
+              example: Investigador Botánico Lector
+        status:
+          type: string
+          enum: [pending, in_transit, completed, failed, lost]
+          example: completed
+        reason:
+          type: [string, "null"]
+          example: ill_request
+        resolvedAt:
+          type: [string, "null"]
+          format: date-time
+          example: "2026-12-15T11:05:00+00:00"
+
+    LoanReturnResource:
+      type: object
+      required: [loanId, itemId, returnedAt, status, itemStatus, repatriationRequired, overdueDays, suspensionApplied]
+      properties:
+        loanId:
+          type: integer
+          example: 1
+        itemId:
+          type: integer
+          example: 3
+        barcode:
+          type: [string, "null"]
+          example: CAS-N1
+        dueDate:
+          type: [string, "null"]
+          format: date
+          example: "2026-12-17"
+        returnedAt:
+          type: string
+          format: date-time
+          example: "2026-12-05T15:30:00+00:00"
+        status:
+          type: string
+          example: returned
+        itemStatus:
+          type: string
+          enum: [available, in_transit, reserved]
+          example: in_transit
+        repatriationRequired:
+          type: boolean
+          example: true
+        receivingBranchId:
+          type: [integer, "null"]
+          example: 3
+        homeBranchId:
+          type: [integer, "null"]
+          example: 1
+        overdueDays:
+          type: integer
+          example: 0
+        suspensionApplied:
+          type: boolean
+          example: false
+        suspendedUntil:
+          type: [string, "null"]
+          format: date-time
+          example: null
+        transfer:
+          oneOf:
+            - $ref: '#/components/schemas/TransferSummaryResource'
+            - type: "null"
+
+    ManifestationResource:
+      type: object
+      required: [id, format]
+      properties:
+        id:
           type: integer
           example: 1
         isbn:
@@ -383,7 +542,7 @@ components:
         publisher:
           type: [string, "null"]
           example: Alfaguara Real Academia Española
-        publication_year:
+        publicationYear:
           type: [integer, "null"]
           example: 2007
         format:
@@ -396,34 +555,89 @@ components:
 
     ExpressionResource:
       type: object
-      required: [id, work_id, language_id]
+      required: [id]
       properties:
         id:
-          type: integer
-          example: 1
-        work_id:
-          type: integer
-          example: 101
-        language_id:
           type: integer
           example: 1
         type:
           type: [string, "null"]
           example: Texto Impreso
-        revision_year:
+        revisionYear:
           type: [integer, "null"]
           example: 1967
         description:
           type: [string, "null"]
           example: Edición conmemorativa RAE y Asociación de Academias.
+        language:
+          oneOf:
+            - $ref: '#/components/schemas/LanguageSummaryResource'
+            - type: "null"
         manifestations:
           type: array
           items:
             $ref: '#/components/schemas/ManifestationResource'
 
-    WorkResource:
+    WorkBranchAvailability:
       type: object
-      required: [id, title]
+      required: [branchId, branchName, availableCount]
+      properties:
+        branchId:
+          type: integer
+          example: 1
+        branchName:
+          type: string
+          example: Sede Lima Central
+        availableCount:
+          type: integer
+          example: 2
+
+    WorkSummaryResource:
+      type: object
+      required: [id, title, authors, subjects, availableCount, totalItemsCount, manifestationsCount, branchAvailability]
+      properties:
+        id:
+          type: integer
+          example: 101
+        title:
+          type: string
+          example: Cien años de soledad
+        dewey:
+          type: [string, "null"]
+          example: 863.64 G25
+        nature:
+          type: [string, "null"]
+          example: Novela · Realismo Mágico
+        originalLanguage:
+          type: [string, "null"]
+          example: Español
+        authors:
+          type: array
+          items:
+            type: string
+          example: ["Gabriel García Márquez"]
+        subjects:
+          type: array
+          items:
+            type: string
+          example: ["Realismo Mágico", "Literatura Latinoamericana"]
+        availableCount:
+          type: integer
+          example: 3
+        totalItemsCount:
+          type: integer
+          example: 3
+        manifestationsCount:
+          type: integer
+          example: 1
+        branchAvailability:
+          type: array
+          items:
+            $ref: '#/components/schemas/WorkBranchAvailability'
+
+    WorkDetailResource:
+      type: object
+      required: [id, title, availableCount]
       properties:
         id:
           type: integer
@@ -434,33 +648,26 @@ components:
         abstract:
           type: [string, "null"]
           example: Crónica multigeneracional de la familia Buendía en Macondo.
-        original_language:
-          type: [string, "null"]
-          example: Español
         dewey:
           type: [string, "null"]
           example: 863.64 G25
         nature:
           type: [string, "null"]
           example: Novela · Realismo Mágico
+        originalLanguage:
+          type: [string, "null"]
+          example: Español
         authors:
           type: array
           items:
-            type: object
-            properties:
-              id:
-                type: integer
-              name:
-                type: string
+            $ref: '#/components/schemas/AuthorSummaryResource'
         subjects:
           type: array
           items:
-            type: object
-            properties:
-              id:
-                type: integer
-              name:
-                type: string
+            $ref: '#/components/schemas/SubjectSummaryResource'
+        availableCount:
+          type: integer
+          example: 3
         expressions:
           type: array
           items:
@@ -549,7 +756,7 @@ paths:
                     type: string
                     example: 1|laravel_sanctum_token_example
                   user:
-                    $ref: '#/components/schemas/UserResource'
+                    $ref: '#/components/schemas/UserDetailResource'
         '422':
           description: Credenciales inválidas
           content:
@@ -576,7 +783,7 @@ paths:
                     type: string
                     example: success
                   user:
-                    $ref: '#/components/schemas/UserResource'
+                    $ref: '#/components/schemas/UserDetailResource'
         '401':
           description: Token ausente o inválido
 
@@ -605,7 +812,7 @@ paths:
   /works:
     get:
       tags: [Catálogo WEMI]
-      summary: Listar obras del catálogo con jerarquía WEMI completa
+      summary: Listar resumen liviano de obras del catálogo con disponibilidad por sede
       operationId: listWorks
       parameters:
         - name: q
@@ -618,9 +825,15 @@ paths:
           description: Filtrar por ID de sede con stock disponible
           schema:
             type: integer
+        - name: status
+          in: query
+          description: Filtrar obras que cuenten con ejemplares en un estado específico
+          schema:
+            type: string
+            enum: [available, loaned, reserved, in_transit, lost]
       responses:
         '200':
-          description: Catálogo WEMI recuperado
+          description: Resumen del catálogo recuperado
           content:
             application/json:
               schema:
@@ -632,7 +845,7 @@ paths:
                   data:
                     type: array
                     items:
-                      $ref: '#/components/schemas/WorkResource'
+                      $ref: '#/components/schemas/WorkSummaryResource'
 
     post:
       tags: [Catálogo WEMI]
@@ -660,7 +873,7 @@ paths:
                   message:
                     type: string
                   data:
-                    $ref: '#/components/schemas/WorkResource'
+                    $ref: '#/components/schemas/WorkDetailResource'
         '403':
           description: Rol sin permisos de catalogación (requiere `admin` o `cataloger`)
 
@@ -687,7 +900,7 @@ paths:
                     type: string
                     example: success
                   data:
-                    $ref: '#/components/schemas/WorkResource'
+                    $ref: '#/components/schemas/WorkDetailResource'
         '404':
           description: Obra no encontrada
 
@@ -706,6 +919,18 @@ paths:
       responses:
         '200':
           description: Obra actualizada correctamente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: updated
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/WorkDetailResource'
         '403':
           description: No autorizado
         '404':
@@ -726,6 +951,18 @@ paths:
       responses:
         '200':
           description: Obra actualizada parcialmente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: updated
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/WorkDetailResource'
 
     delete:
       tags: [Catálogo WEMI]
@@ -760,7 +997,7 @@ paths:
                   data:
                     type: array
                     items:
-                      $ref: '#/components/schemas/BranchSummary'
+                      $ref: '#/components/schemas/BranchSummaryResource'
 
     post:
       tags: [Sedes (Branches)]
@@ -791,6 +1028,18 @@ paths:
       responses:
         '201':
           description: Sede creada exitosamente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: created
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/BranchSummaryResource'
         '403':
           description: Solo administradores pueden crear sedes
 
@@ -807,7 +1056,17 @@ paths:
       operationId: getBranchById
       responses:
         '200':
-          description: Detalle de sede
+          description: Detalle de sede con inventario resumido (sin exposición de usuarios)
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: success
+                  data:
+                    $ref: '#/components/schemas/BranchDetailResource'
         '404':
           description: Sede no encontrada
 
@@ -835,6 +1094,18 @@ paths:
       responses:
         '200':
           description: Sede actualizada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: updated
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/BranchSummaryResource'
         '404':
           description: Sede no encontrada
 
@@ -869,7 +1140,7 @@ paths:
                   data:
                     type: array
                     items:
-                      $ref: '#/components/schemas/LanguageResource'
+                      $ref: '#/components/schemas/LanguageSummaryResource'
 
   /users:
     get:
@@ -892,7 +1163,7 @@ paths:
                   data:
                     type: array
                     items:
-                      $ref: '#/components/schemas/UserResource'
+                      $ref: '#/components/schemas/UserSummaryResource'
         '403':
           description: Acceso exclusivo para Administradores
 
@@ -933,6 +1204,18 @@ paths:
       responses:
         '201':
           description: Usuario creado exitosamente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: created
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/UserDetailResource'
         '422':
           description: Error de validación (ej. bibliotecario sin sede asignada)
 
@@ -969,6 +1252,18 @@ paths:
       responses:
         '200':
           description: Usuario actualizado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: updated
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/UserDetailResource'
         '403':
           description: No puedes degradar tus propios privilegios de administrador
 
@@ -1005,7 +1300,7 @@ paths:
                   data:
                     type: array
                     items:
-                      $ref: '#/components/schemas/RoleResource'
+                      $ref: '#/components/schemas/RoleSummaryResource'
 
   /loans:
     post:
@@ -1047,7 +1342,7 @@ paths:
                     type: string
                     example: Préstamo registrado exitosamente
                   data:
-                    $ref: '#/components/schemas/LoanResource'
+                    $ref: '#/components/schemas/LoanDetailResource'
         '401':
           description: No autenticado (token Sanctum faltante o inválido)
         '403':
@@ -1182,7 +1477,7 @@ paths:
                   data:
                     type: array
                     items:
-                      $ref: '#/components/schemas/TransferResource'
+                      $ref: '#/components/schemas/TransferSummaryResource'
         '401':
           description: No autenticado
         '403':
@@ -1229,7 +1524,7 @@ paths:
                   message:
                     type: string
                   data:
-                    $ref: '#/components/schemas/TransferResource'
+                    $ref: '#/components/schemas/TransferDetailResource'
         '401':
           description: No autenticado
         '403':
@@ -1283,7 +1578,7 @@ paths:
                   message:
                     type: string
                   data:
-                    $ref: '#/components/schemas/TransferResource'
+                    $ref: '#/components/schemas/TransferDetailResource'
         '401':
           description: No autenticado
         '403':

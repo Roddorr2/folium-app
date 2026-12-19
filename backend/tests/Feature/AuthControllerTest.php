@@ -40,15 +40,24 @@ class AuthControllerTest extends TestCase
                 'user' => [
                     'id',
                     'name',
-                    'short_name',
+                    'shortName',
                     'initials',
                     'email',
-                    'role_id',
+                    'isSuspended',
+                    'suspendedUntil',
                     'role' => [
+                        'id',
                         'key',
-                        'display_name',
-                        'short_label',
-                        'badge_variant',
+                        'displayName',
+                        'shortLabel',
+                        'badgeVariant',
+                        'description',
+                    ],
+                    'branch' => [
+                        'id',
+                        'name',
+                        'city',
+                        'address',
                     ],
                 ],
             ]);
@@ -57,9 +66,13 @@ class AuthControllerTest extends TestCase
         $this->assertSame('admin@folium.org', $userData['email']);
         $this->assertSame('admin', $userData['role']['key']);
 
-        // Verify no password hash leaks
+        // Verify no sensitive, audit, or redundant FK fields leak
         $this->assertArrayNotHasKey('password', $userData);
         $this->assertArrayNotHasKey('remember_token', $userData);
+        $this->assertArrayNotHasKey('created_at', $userData);
+        $this->assertArrayNotHasKey('role_id', $userData);
+        $this->assertArrayNotHasKey('branch_id', $userData);
+        $this->assertArrayNotHasKey('name', $userData['role']);
     }
 
     #[Test]
@@ -86,7 +99,7 @@ class AuthControllerTest extends TestCase
             ->assertJsonPath('status', 'success')
             ->assertJsonPath('user.email', 'admin@folium.org')
             ->assertJsonPath('user.role.key', 'admin')
-            ->assertJsonPath('user.role.badge_variant', 'forest');
+            ->assertJsonPath('user.role.badgeVariant', 'forest');
     }
 
     #[Test]

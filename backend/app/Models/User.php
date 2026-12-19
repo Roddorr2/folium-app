@@ -24,8 +24,6 @@ class User extends Authenticatable
         'suspended_until',
     ];
 
-    protected $appends = ['role_name'];
-
     public function role(): BelongsTo
     {
         return $this->belongsTo(Role::class);
@@ -38,6 +36,10 @@ class User extends Authenticatable
 
     public function getRoleNameAttribute(): string
     {
+        if (! $this->relationLoaded('role')) {
+            return 'reader';
+        }
+
         return $this->role?->name ?? 'reader';
     }
 

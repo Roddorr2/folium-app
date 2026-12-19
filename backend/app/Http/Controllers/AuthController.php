@@ -2,7 +2,7 @@
 
 namespace App\Http\Controllers;
 
-use App\Http\Resources\UserResource;
+use App\Http\Resources\UserDetailResource;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -29,13 +29,16 @@ class AuthController extends Controller
             ]);
         }
 
-        $user->load(['role', 'branch']);
+        $user->load([
+            'role:id,name,display_name,description',
+            'branch:id,name,city,address',
+        ]);
         $token = $user->createToken('auth-token')->plainTextToken;
 
         return response()->json([
             'status' => 'success',
             'token' => $token,
-            'user' => new UserResource($user),
+            'user' => (new UserDetailResource($user))->resolve($request),
         ]);
     }
 
@@ -44,11 +47,14 @@ class AuthController extends Controller
      */
     public function me(Request $request): JsonResponse
     {
-        $user = $request->user()->load(['role', 'branch']);
+        $user = $request->user()->load([
+            'role:id,name,display_name,description',
+            'branch:id,name,city,address',
+        ]);
 
         return response()->json([
             'status' => 'success',
-            'user' => new UserResource($user),
+            'user' => (new UserDetailResource($user))->resolve($request),
         ]);
     }
 

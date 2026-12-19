@@ -19,38 +19,32 @@ describe('UsersManagementView - Self-Action Prevention', () => {
   const currentAdmin = {
     id: 1,
     name: 'Directora Administradora',
-    short_name: 'Directora A.',
+    shortName: 'Directora A.',
     initials: 'DA',
     email: 'admin@folium.org',
-    role_id: 1,
     role: {
       id: 1,
       key: 'admin',
-      name: 'admin',
-      display_name: 'Administrador General',
-      short_label: 'Admin',
-      badge_variant: 'forest'
+      displayName: 'Administrador General',
+      shortLabel: 'Admin',
+      badgeVariant: 'forest'
     },
-    branch_id: 1,
     branch: { id: 1, name: 'Sede Central' }
   };
 
   const otherUser = {
     id: 2,
     name: 'Carlos Bibliotecario',
-    short_name: 'Carlos B.',
+    shortName: 'Carlos B.',
     initials: 'CB',
     email: 'carlos@folium.org',
-    role_id: 3,
     role: {
       id: 3,
       key: 'librarian',
-      name: 'librarian',
-      display_name: 'Bibliotecario de Sede',
-      short_label: 'Bibliotecario',
-      badge_variant: 'copper'
+      displayName: 'Bibliotecario de Sede',
+      shortLabel: 'Bibliotecario',
+      badgeVariant: 'copper'
     },
-    branch_id: 1,
     branch: { id: 1, name: 'Sede Central' }
   };
 

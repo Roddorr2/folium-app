@@ -10,19 +10,17 @@ function makeUser(roleKey: RoleKey): User {
   return {
     id: 10,
     name: `Usuario ${roleKey}`,
-    short_name: `Usuario ${roleKey}`,
+    shortName: `Usuario ${roleKey}`,
     initials: 'US',
     email: `${roleKey}@folium.org`,
-    role_id: 1,
     role: {
       id: 1,
       key: roleKey,
-      name: roleKey,
-      display_name: roleKey,
-      short_label: roleKey,
-      badge_variant: 'forest'
+      displayName: roleKey,
+      shortLabel: roleKey,
+      badgeVariant: 'forest'
     },
-    branch_id: 1
+    branch: { id: 1, name: 'Sede Lima' }
   };
 }
 

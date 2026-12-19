@@ -106,17 +106,19 @@ class LoanControllerTest extends TestCase
 
         $response->assertStatus(201)
             ->assertJsonPath('status', 'created')
-            ->assertJsonPath('data.item_id', $item->id)
+            ->assertJsonPath('data.itemId', $item->id)
             ->assertJsonPath('data.barcode', 'CAS-N1')
-            ->assertJsonPath('data.user_id', $reader->id)
             ->assertJsonPath('data.borrower.id', $reader->id)
             ->assertJsonPath('data.borrower.name', $reader->name)
             ->assertJsonPath('data.borrower.email', $reader->email)
             ->assertJsonPath('data.borrower.dni', $reader->dni)
-            ->assertJsonPath('data.checkout_branch_id', 1)
-            ->assertJsonPath('data.due_date', $expectedDueDate)
-            ->assertJsonPath('data.returned_at', null)
-            ->assertJsonPath('data.item_status', 'loaned');
+            ->assertJsonPath('data.checkoutBranchId', 1)
+            ->assertJsonPath('data.dueDate', $expectedDueDate)
+            ->assertJsonPath('data.returnedAt', null)
+            ->assertJsonPath('data.itemStatus', 'loaned');
+
+        $this->assertArrayNotHasKey('user_id', $response->json('data'));
+        $this->assertArrayNotHasKey('created_at', $response->json('data'));
 
         $this->assertDatabaseHas('items', [
             'id' => $item->id,
@@ -137,7 +139,7 @@ class LoanControllerTest extends TestCase
         ]);
 
         $emailResponse->assertStatus(201)
-            ->assertJsonPath('data.user_id', $reader->id)
+            ->assertJsonPath('data.borrower.id', $reader->id)
             ->assertJsonPath('data.borrower.email', $reader->email);
     }
 
@@ -154,7 +156,7 @@ class LoanControllerTest extends TestCase
             'barcode' => 'CAS-C1',
             'borrower_identifier' => $reader->dni,
         ])->assertStatus(201)
-            ->assertJsonPath('data.checkout_branch_id', 3);
+            ->assertJsonPath('data.checkoutBranchId', 3);
 
         // Network librarian (branch 1) checks out Cusco item (branch 3) using reader email
         Sanctum::actingAs($networkLibrarian);
@@ -162,7 +164,7 @@ class LoanControllerTest extends TestCase
             'barcode' => 'CAS-C2',
             'borrower_identifier' => $reader->email,
         ])->assertStatus(201)
-            ->assertJsonPath('data.checkout_branch_id', 3);
+            ->assertJsonPath('data.checkoutBranchId', 3);
 
         $this->assertDatabaseCount('loans', 2);
     }

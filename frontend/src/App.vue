@@ -187,35 +187,76 @@ const addToast = (opts) => {
   toast.add(opts);
 };
 
-const computeAvailableCount = (expressions = []) => {
-  let count = 0;
+const STATUS_LABEL_TO_API = {
+  'Disponible': 'available',
+  'Prestado': 'loaned',
+  'En Tránsito (ILL)': 'in_transit',
+  'Reservado': 'reserved'
+};
+
+const deriveSummaryFromExpressions = (expressions = []) => {
+  let availableCount = 0;
+  let totalItemsCount = 0;
+  let manifestationsCount = 0;
+  const branchMap = new Map();
+
   expressions.forEach(expr => {
-    expr.manifestations?.forEach(manif => {
-      manif.items?.forEach(item => {
+    const manifs = expr?.manifestations || [];
+    manifestationsCount += manifs.length;
+    manifs.forEach(manif => {
+      (manif?.items || []).forEach(item => {
+        totalItemsCount++;
         const s = String(item?.status || '').toLowerCase();
         if (s === 'available' || s === 'disponible') {
-          count++;
+          availableCount++;
+          const branchId = Number(item?.currentBranch?.id ?? item?.homeBranchId ?? 0);
+          if (branchId > 0) {
+            const existing = branchMap.get(branchId) || {
+              branchId,
+              branchName: item?.currentBranch?.name || `Sede #${branchId}`,
+              availableCount: 0
+            };
+            existing.availableCount++;
+            branchMap.set(branchId, existing);
+          }
         }
       });
     });
   });
-  return count;
+
+  return {
+    availableCount,
+    totalItemsCount,
+    manifestationsCount,
+    branchAvailability: Array.from(branchMap.values())
+  };
 };
 
 const normalizeWork = (w) => {
   const expressions = w.expressions || [];
+  const derived = expressions.length > 0 ? deriveSummaryFromExpressions(expressions) : null;
+  const authorsArray = Array.isArray(w.authors)
+    ? w.authors.map(a => (typeof a === 'string' ? a : a?.name)).filter(Boolean)
+    : [];
+  const subjectsArray = Array.isArray(w.subjects)
+    ? w.subjects.map(s => (typeof s === 'string' ? s : s?.name)).filter(Boolean)
+    : [];
+
   return {
     id: w.id,
     title: w.title,
-    author: w.author || w.authors?.map(a => a.name ?? a).join(', ') || 'Autor Intelectual',
-    abstract: w.abstract || 'Resumen de obra catalogada.',
-    originalLanguage: w.originalLanguage || w.original_language || 'Español',
+    authors: authorsArray,
+    author: authorsArray.join(', ') || 'Autor Intelectual',
+    abstract: w.abstract || '',
+    originalLanguage: w.originalLanguage || 'Español',
     dewey: w.dewey || null,
     nature: w.nature || 'Obra Literaria',
-    subjects: w.subjects?.map(s => s.name ?? s) || ['Literatura'],
+    subjects: subjectsArray,
     expressions,
-    branches: w.branches || [],
-    availableCount: typeof w.availableCount === 'number' ? w.availableCount : computeAvailableCount(expressions)
+    branchAvailability: Array.isArray(w.branchAvailability) ? w.branchAvailability : (derived?.branchAvailability ?? []),
+    availableCount: typeof w.availableCount === 'number' ? w.availableCount : (derived?.availableCount ?? 0),
+    totalItemsCount: typeof w.totalItemsCount === 'number' ? w.totalItemsCount : (derived?.totalItemsCount ?? 0),
+    manifestationsCount: typeof w.manifestationsCount === 'number' ? w.manifestationsCount : (derived?.manifestationsCount ?? 0)
   };
 };
 
@@ -310,9 +351,22 @@ const clearAllFilters = () => {
   activeSubjects.value = [];
 };
 
-const openWorkDetail = (work) => {
+const openWorkDetail = async (work) => {
   selectedWork.value = work;
   isWorkDetailOpen.value = true;
+  try {
+    const res = await apiService.getWorkById(work.id);
+    if (res?.data) {
+      selectedWork.value = normalizeWork(res.data);
+    }
+  } catch {
+    addToast({
+      title: 'Error de Carga',
+      message: 'No se pudo cargar el detalle completo de la obra.',
+      type: 'error',
+      tag: 'Catálogo'
+    });
+  }
 };
 
 const findTransferableItemForWork = (work) => {
@@ -322,7 +376,7 @@ const findTransferableItemForWork = (work) => {
       for (const item of manif?.items || []) {
         const status = String(item?.status || '').toLowerCase();
         if (status !== 'available' && status !== 'disponible') continue;
-        const itemBranchId = Number(item?.current_branch_id ?? item?.branch_id ?? item?.branchId ?? item?.home_branch_id ?? 0);
+        const itemBranchId = Number(item?.currentBranch?.id ?? item?.homeBranchId ?? 0);
         if (itemBranchId && itemBranchId !== Number(currentBranchId.value)) {
           return { item, manifestation: manif };
         }
@@ -335,10 +389,21 @@ const findTransferableItemForWork = (work) => {
   return fallback;
 };
 
-const openIllModal = (work) => {
-  const match = findTransferableItemForWork(work);
+const openIllModal = async (work) => {
+  let detailedWork = work;
+  if (!Array.isArray(work?.expressions) || work.expressions.length === 0) {
+    try {
+      const res = await apiService.getWorkById(work.id);
+      if (res?.data) {
+        detailedWork = normalizeWork(res.data);
+      }
+    } catch {
+      // Fallback to summary if detail lookup fails
+    }
+  }
+  const match = findTransferableItemForWork(detailedWork);
   illTargetData.value = {
-    work,
+    work: detailedWork,
     item: match?.item || null,
     manifestation: match?.manifestation || null
   };
@@ -390,9 +455,9 @@ const handleConfirmIllTransfer = async (transferPayload) => {
     illTransfers.value.unshift({
       id: created.id || Date.now(),
       trackingCode,
-      workTitle: created.work_title || transferPayload.work?.title || 'Obra Solicitada',
-      originBranch: created.origin_branch_name || transferPayload.originBranch,
-      targetBranch: created.destination_branch_name || transferPayload.targetBranch,
+      workTitle: created.workTitle || transferPayload.work?.title || 'Obra Solicitada',
+      originBranch: created.originBranch?.name || transferPayload.originBranch,
+      targetBranch: created.destinationBranch?.name || transferPayload.targetBranch,
       date: 'Justo ahora'
     });
 
@@ -447,24 +512,38 @@ const isLoadingWorks = ref(true);
 const loadWorksFromApi = async () => {
   isLoadingWorks.value = true;
   try {
-    const res = await apiService.getWorks();
+    const queryParams = {};
+    const apiStatus = STATUS_LABEL_TO_API[selectedStatus.value];
+    if (apiStatus) {
+      queryParams.status = apiStatus;
+    }
+
+    const res = await apiService.getWorks(queryParams);
     if (res.data) {
       works.value = res.data.map(normalizeWork);
     } else {
       works.value = [];
     }
 
-    const branchRes = await apiService.getBranches();
-    if (branchRes.data) {
-      branches.value = branchRes.data;
+    if (branches.value.length === 0) {
+      const branchRes = await apiService.getBranches();
+      if (branchRes.data) {
+        branches.value = branchRes.data;
+      }
     }
   } catch {
     works.value = [];
-    branches.value = [];
+    if (branches.value.length === 0) {
+      branches.value = [];
+    }
   } finally {
     isLoadingWorks.value = false;
   }
 };
+
+watch(selectedStatus, () => {
+  loadWorksFromApi();
+});
 
 const handleOpenNewWorkModal = () => {
   if (!canManageCatalog.value) {
@@ -504,7 +583,7 @@ const handleCreateNewWork = async (newWorkData) => {
   }
 };
 
-const handleOpenEditModal = (work) => {
+const handleOpenEditModal = async (work) => {
   if (!canManageCatalog.value) {
     addToast({
       title: 'Acceso Denegado',
@@ -516,6 +595,16 @@ const handleOpenEditModal = (work) => {
   }
   editingWork.value = work;
   isEditWorkModalOpen.value = true;
+  if (!work?.abstract) {
+    try {
+      const res = await apiService.getWorkById(work.id);
+      if (res?.data) {
+        editingWork.value = normalizeWork(res.data);
+      }
+    } catch {
+      // Keep summary fields if detail fetch fails
+    }
+  }
 };
 
 const handleUpdateWork = async ({ id, updatedData }) => {
@@ -579,7 +668,7 @@ const handleProcessLoan = async ({ barcode, borrowerIdentifier, onSuccess, onDon
       barcode,
       borrower_identifier: borrowerIdentifier
     });
-    const dueDate = res?.data?.due_date;
+    const dueDate = res?.data?.dueDate;
     const borrowerName = res?.data?.borrower?.name;
     const borrowerSuffix = borrowerName ? ` a ${borrowerName}` : '';
     addToast({
@@ -616,11 +705,11 @@ const handleProcessReturn = async ({ barcode, onSuccess, onDone }) => {
 
     const res = await apiService.returnLoan(payload);
     const data = res?.data || {};
-    const suspensionNote = data.suspension_applied && data.suspended_until
-      ? ` Se aplicó suspensión por ${data.overdue_days} día(s) de atraso.`
+    const suspensionNote = data.suspensionApplied && data.suspendedUntil
+      ? ` Se aplicó suspensión por ${data.overdueDays} día(s) de atraso.`
       : '';
 
-    if (data.repatriation_required) {
+    if (data.repatriationRequired) {
       addToast({
         title: 'Devolución con Repatriación (ILL)',
         message: `El ejemplar ${barcode} fue cerrado y marcado en tránsito hacia su sede de origen.${suspensionNote}`,

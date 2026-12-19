@@ -229,23 +229,18 @@ const formatDisplay = computed(() => {
 // Resolved Origin Branch ID & Name
 const resolvedOriginBranchId = computed(() => {
   const id = props.originBranch?.id
-    ?? props.item?.current_branch_id
-    ?? props.item?.branch_id
-    ?? props.item?.branchId
-    ?? props.itemData?.current_branch_id
-    ?? props.itemData?.branch_id
-    ?? props.itemData?.branchId
-    ?? props.targetData?.item?.current_branch_id
-    ?? props.targetData?.item?.branch_id
-    ?? props.targetData?.item?.branchId
-    ?? props.targetData?.item?.home_branch_id;
+    ?? props.item?.currentBranch?.id
+    ?? props.item?.homeBranchId
+    ?? props.itemData?.currentBranch?.id
+    ?? props.targetData?.item?.currentBranch?.id
+    ?? props.targetData?.item?.homeBranchId;
   return id !== undefined && id !== null ? Number(id) : null;
 });
 
 const resolvedOriginBranchName = computed(() => {
   if (props.originBranch?.name) return props.originBranch.name;
-  if (props.itemData?.branchName) return props.itemData.branchName;
-  if (props.targetData?.item?.branch_name) return props.targetData.item.branch_name;
+  if (props.item?.currentBranch?.name) return props.item.currentBranch.name;
+  if (props.targetData?.item?.currentBranch?.name) return props.targetData.item.currentBranch.name;
 
   if (resolvedOriginBranchId.value && props.branches) {
     const found = props.branches.find(b => Number(b.id) === resolvedOriginBranchId.value);

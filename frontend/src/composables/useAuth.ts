@@ -11,23 +11,28 @@ export function useAuth() {
 
   const userRoleKey: ComputedRef<RoleKey | string> = computed(() => {
     if (!currentUser.value) return 'reader';
-    if (typeof currentUser.value.role === 'string') return currentUser.value.role;
-    return currentUser.value.role?.key || currentUser.value.role?.name || 'reader';
+    const role = currentUser.value.role as unknown;
+    if (typeof role === 'string') return role;
+    const roleObj = role as { key?: string; name?: string } | undefined;
+    return roleObj?.key || roleObj?.name || 'reader';
   });
 
   const userRoleLabel: ComputedRef<string> = computed(() => {
     if (!currentUser.value) return 'Lector';
-    return currentUser.value.role?.display_name || 'Lector';
+    const role = currentUser.value.role as { displayName?: string; display_name?: string } | undefined;
+    return role?.displayName || role?.display_name || 'Lector';
   });
 
   const userRoleShortLabel: ComputedRef<string> = computed(() => {
     if (!currentUser.value) return 'Lector';
-    return currentUser.value.role?.short_label || 'Lector';
+    const role = currentUser.value.role as { shortLabel?: string; short_label?: string } | undefined;
+    return role?.shortLabel || role?.short_label || 'Lector';
   });
 
   const userShortName: ComputedRef<string> = computed(() => {
     if (!currentUser.value) return '';
-    return currentUser.value.short_name || currentUser.value.name || '';
+    const user = currentUser.value as User & { short_name?: string };
+    return user.shortName || user.short_name || user.name || '';
   });
 
   const userInitials: ComputedRef<string> = computed(() => {
@@ -36,7 +41,8 @@ export function useAuth() {
   });
 
   const userBranchId: ComputedRef<number | null> = computed(() => {
-    return currentUser.value?.branch_id ?? null;
+    const user = currentUser.value as (User & { branch_id?: number | null }) | null;
+    return user?.branch?.id ?? user?.branch_id ?? null;
   });
 
   /**

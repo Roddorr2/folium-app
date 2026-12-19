@@ -20,11 +20,6 @@ class Item extends Model
         'status',
     ];
 
-    /**
-     * Appended virtual attributes to maintain 100% backward compatibility with API consumers.
-     */
-    protected $appends = ['branch_id', 'branch_name'];
-
     public function homeBranch(): BelongsTo
     {
         return $this->belongsTo(Branch::class, 'home_branch_id');
@@ -50,7 +45,15 @@ class Item extends Model
 
     public function getBranchNameAttribute(): ?string
     {
-        return $this->currentBranch?->name ?? $this->homeBranch?->name ?? null;
+        if ($this->relationLoaded('currentBranch') && $this->currentBranch) {
+            return $this->currentBranch->name;
+        }
+
+        if ($this->relationLoaded('homeBranch') && $this->homeBranch) {
+            return $this->homeBranch->name;
+        }
+
+        return null;
     }
 
     public function manifestation(): BelongsTo
