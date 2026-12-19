@@ -4,24 +4,35 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
+use App\Domain\Contracts\NotifierInterface;
 use App\Domain\Contracts\TransferRepositoryInterface;
+use App\Domain\Events\ItemLostInTransitEvent;
 use App\Domain\Exceptions\TransferConflictException;
 use App\Domain\Exceptions\TransferNotFoundException;
 use App\Domain\Services\TransferService;
 use App\Domain\Strategies\InterBranchTransfer;
 use App\Domain\Strategies\SameBranchTransfer;
+use Closure;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 
 class TransferServiceTest extends TestCase
 {
-    private function makeService(InMemoryTransferRepository $repo): TransferService
-    {
-        return new TransferService($repo, [
-            new InterBranchTransfer,
-            new SameBranchTransfer,
-        ]);
+    private function makeService(
+        InMemoryTransferRepository $repo,
+        ?NotifierInterface $notifier = null,
+        ?Closure $eventDispatcher = null
+    ): TransferService {
+        return new TransferService(
+            $repo,
+            [
+                new InterBranchTransfer,
+                new SameBranchTransfer,
+            ],
+            $notifier,
+            $eventDispatcher
+        );
     }
 
     #[Test]
@@ -242,11 +253,144 @@ class TransferServiceTest extends TestCase
             $this->assertSame('in_transit', $repo->items[10]['status']);
         }
     }
+
+    #[Test]
+    public function it_marks_in_transit_transfer_as_lost_cancels_reservations_notifies_users_and_dispatches_event(): void
+    {
+        $repo = new InMemoryTransferRepository(
+            items: [
+                10 => [
+                    'id' => 10,
+                    'barcode' => 'IT-9940',
+                    'status' => 'in_transit',
+                    'home_branch_id' => 1,
+                    'current_branch_id' => 1,
+                    'shelf_location' => 'ESTANTE-A04',
+                ],
+            ],
+            transfers: [
+                1 => [
+                    'id' => 1,
+                    'item_id' => 10,
+                    'barcode' => 'IT-9940',
+                    'origin_branch_id' => 1,
+                    'destination_branch_id' => 3,
+                    'user_id' => 6,
+                    'requested_by_user_id' => 6,
+                    'status' => 'in_transit',
+                    'reason' => 'ill_request',
+                    'resolved_at' => null,
+                ],
+            ]
+        );
+        $repo->activeReservationUserIdsByItem[10] = [6, 9];
+
+        $notifications = [];
+        $notifier = new class($notifications) implements NotifierInterface
+        {
+            public function __construct(private array &$log) {}
+
+            public function notifyUser(string|int $userId, string $message, array $payload = []): bool
+            {
+                $this->log[] = ['user_id' => $userId, 'message' => $message, 'payload' => $payload];
+
+                return true;
+            }
+
+            public function broadcast(string $channel, string $event, array $data = []): bool
+            {
+                return true;
+            }
+        };
+
+        $dispatchedEvents = [];
+        $service = $this->makeService(
+            $repo,
+            $notifier,
+            function (object $event) use (&$dispatchedEvents): void {
+                $dispatchedEvents[] = $event;
+            }
+        );
+
+        $result = $service->markAsLost(1, '  Paquete extraviado tras 15 días en transporte  ', 2);
+
+        $this->assertSame('failed', $result['status']);
+        $this->assertSame('lost', $result['item_status']);
+        $this->assertSame('Paquete extraviado tras 15 días en transporte', $result['reason']);
+        $this->assertSame(2, $result['reported_by_user_id']);
+        $this->assertSame(2, $result['cancelled_reservations_count']);
+        $this->assertSame('lost', $repo->items[10]['status']);
+        $this->assertSame(1, $repo->items[10]['current_branch_id']);
+        $this->assertSame('failed', $repo->transfers[1]['status']);
+        $this->assertSame(2, $repo->transfers[1]['reported_by_user_id']);
+        $this->assertNotNull($repo->transfers[1]['resolved_at']);
+
+        // Affected users deduplicated (user 6 from transfer + user 9 from linked reservation)
+        $this->assertCount(2, $notifications);
+        $this->assertSame([6, 9], array_column($notifications, 'user_id'));
+
+        // Pure domain event dispatched with full metadata
+        $this->assertCount(1, $dispatchedEvents);
+        $this->assertInstanceOf(ItemLostInTransitEvent::class, $dispatchedEvents[0]);
+        $this->assertSame(1, $dispatchedEvents[0]->transferId);
+        $this->assertSame(10, $dispatchedEvents[0]->itemId);
+        $this->assertSame(6, $dispatchedEvents[0]->affectedUserId);
+        $this->assertSame(2, $dispatchedEvents[0]->reportedByUserId);
+    }
+
+    #[Test]
+    public function it_rejects_mark_as_lost_for_missing_or_closed_transfers_and_prevents_double_resolution(): void
+    {
+        $repo = new InMemoryTransferRepository(
+            items: [
+                10 => [
+                    'id' => 10,
+                    'barcode' => 'IT-9940',
+                    'status' => 'available',
+                    'home_branch_id' => 1,
+                    'current_branch_id' => 3,
+                ],
+            ],
+            transfers: [
+                1 => [
+                    'id' => 1,
+                    'item_id' => 10,
+                    'origin_branch_id' => 1,
+                    'destination_branch_id' => 3,
+                    'status' => 'completed',
+                    'reason' => 'ill_request',
+                    'resolved_at' => '2026-12-15 10:00:00',
+                ],
+            ]
+        );
+
+        $service = $this->makeService($repo);
+
+        // Missing transfer -> TransferNotFoundException
+        try {
+            $service->markAsLost(999, 'Extraviado en ruta', 2);
+            $this->fail('Expected TransferNotFoundException');
+        } catch (TransferNotFoundException) {
+            $this->assertSame('available', $repo->items[10]['status']);
+        }
+
+        // Completed transfer -> TransferConflictException
+        try {
+            $service->markAsLost(1, 'Extraviado en ruta', 2);
+            $this->fail('Expected TransferConflictException');
+        } catch (TransferConflictException) {
+            $this->assertSame('completed', $repo->transfers[1]['status']);
+            $this->assertSame('available', $repo->items[10]['status']);
+        }
+    }
 }
 
 class InMemoryTransferRepository implements TransferRepositoryInterface
 {
     public bool $failConditionalItemTransition = false;
+
+    /** @var array<int, array<int, int|string>> */
+    public array $activeReservationUserIdsByItem = [];
 
     private int $nextId = 100;
 
@@ -317,7 +461,19 @@ class InMemoryTransferRepository implements TransferRepositoryInterface
 
     public function updateTransferStatusWithAudit(string|int $transferId, string $status, array $auditData): bool
     {
-        return $this->updateTransferStatus($transferId, $status);
+        if (
+            ! isset($this->transfers[$transferId])
+            || ! in_array($this->transfers[$transferId]['status'], ['in_transit', 'pending'], true)
+        ) {
+            return false;
+        }
+
+        $this->transfers[$transferId]['status'] = $status;
+        $this->transfers[$transferId]['reason'] = $auditData['reason'] ?? null;
+        $this->transfers[$transferId]['reported_by_user_id'] = $auditData['reported_by_user_id'] ?? null;
+        $this->transfers[$transferId]['resolved_at'] = $auditData['resolved_at'] ?? null;
+
+        return true;
     }
 
     public function findById(string|int $transferId): ?array
@@ -374,5 +530,13 @@ class InMemoryTransferRepository implements TransferRepositoryInterface
         }
 
         return true;
+    }
+
+    public function cancelActiveReservationsForItem(string|int $itemId, string $reason): array
+    {
+        $affected = $this->activeReservationUserIdsByItem[$itemId] ?? [];
+        unset($this->activeReservationUserIdsByItem[$itemId]);
+
+        return $affected;
     }
 }

@@ -8,6 +8,7 @@ use App\Domain\Exceptions\TransferConflictException;
 use App\Domain\Exceptions\TransferNotFoundException;
 use App\Domain\Services\TransferService;
 use App\Http\Requests\InitiateTransferRequest;
+use App\Http\Requests\MarkTransferLostRequest;
 use App\Http\Requests\ReceiveTransferRequest;
 use App\Http\Resources\TransferDetailResource;
 use App\Http\Resources\TransferSummaryResource;
@@ -118,6 +119,38 @@ class TransferController extends Controller
         return response()->json([
             'status' => 'completed',
             'message' => $result['message'] ?? 'Recepción de transferencia confirmada exitosamente.',
+            'data' => (new TransferDetailResource($result))->resolve($request),
+        ], 200);
+    }
+
+    /**
+     * POST /api/v1/transfers/{id}/mark-lost - Declare transit loss / incident (RF5.6 / US4-04 / ILL-02).
+     */
+    public function markLost(MarkTransferLostRequest $request, string|int $id): JsonResponse
+    {
+        try {
+            $result = $this->transferService->markAsLost(
+                transferId: $id,
+                reason: $request->normalizedReason(),
+                reportedByUserId: $request->user()->id,
+            );
+        } catch (TransferNotFoundException $e) {
+            return response()->json([
+                'status' => 'error',
+                'code' => 'resource_not_found',
+                'message' => $e->getMessage(),
+            ], 404);
+        } catch (TransferConflictException $e) {
+            return response()->json([
+                'status' => 'error',
+                'code' => 'transfer_conflict',
+                'message' => $e->getMessage(),
+            ], 409);
+        }
+
+        return response()->json([
+            'status' => 'failed',
+            'message' => $result['message'] ?? 'Incidencia en transporte procesada. El ejemplar ha sido marcado como extraviado.',
             'data' => (new TransferDetailResource($result))->resolve($request),
         ], 200);
     }

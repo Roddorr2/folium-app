@@ -61,5 +61,6 @@ Route::prefix('v1')->group(function () {
         Route::get('/transfers', [TransferController::class, 'index']);
         Route::post('/transfers', [TransferController::class, 'store']);
         Route::post('/transfers/{id}/receive', [TransferController::class, 'receive']);
+        Route::post('/transfers/{id}/mark-lost', [TransferController::class, 'markLost']);
     });
 });

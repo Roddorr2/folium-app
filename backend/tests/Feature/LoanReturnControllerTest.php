@@ -8,6 +8,7 @@ use App\Domain\Contracts\CirculationRepositoryInterface;
 use App\Infrastructure\Persistence\EloquentCirculationRepository;
 use App\Models\Item;
 use App\Models\Loan;
+use App\Models\Transfer;
 use App\Models\User;
 use Database\Seeders\DatabaseSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
@@ -61,6 +62,7 @@ class LoanReturnControllerTest extends TestCase
         $limaLibrarian = User::where('email', 'librarian.lima@folium.org')->firstOrFail();
         $reader = User::where('email', 'reader@folium.org')->firstOrFail();
         $item = Item::where('barcode', 'CAS-N1')->firstOrFail();
+        $initialTransferCount = Transfer::count();
 
         Sanctum::actingAs($limaLibrarian);
         $this->postJson('/api/v1/loans', [
@@ -85,6 +87,7 @@ class LoanReturnControllerTest extends TestCase
         $limaLibrarian = User::where('email', 'librarian.lima@folium.org')->firstOrFail();
         $reader = User::where('email', 'reader@folium.org')->firstOrFail();
         $item = Item::where('barcode', 'CAS-N1')->firstOrFail();
+        $initialTransferCount = Transfer::count();
 
         Sanctum::actingAs($limaLibrarian);
 
@@ -121,7 +124,7 @@ class LoanReturnControllerTest extends TestCase
         $closedLoan = Loan::findOrFail($loanId);
         $this->assertNotNull($closedLoan->returned_at);
         $this->assertSame(1, $closedLoan->return_branch_id);
-        $this->assertDatabaseCount('transfers', 0);
+        $this->assertDatabaseCount('transfers', $initialTransferCount);
     }
 
     #[Test]
@@ -131,6 +134,7 @@ class LoanReturnControllerTest extends TestCase
         $cuscoLibrarian = User::where('email', 'librarian.cusco@folium.org')->firstOrFail();
         $reader = User::where('email', 'reader@folium.org')->firstOrFail();
         $item = Item::where('barcode', 'CAS-N1')->firstOrFail();
+        $initialTransferCount = Transfer::count();
 
         // Checkout in Lima (home_branch_id = 1)
         Sanctum::actingAs($limaLibrarian);
@@ -190,6 +194,7 @@ class LoanReturnControllerTest extends TestCase
         $limaLibrarian = User::where('email', 'librarian.lima@folium.org')->firstOrFail();
         $reader = User::where('email', 'reader@folium.org')->firstOrFail();
         $item = Item::where('barcode', 'CAS-N1')->firstOrFail();
+        $initialTransferCount = Transfer::count();
 
         // Create an active loan that was due 5 days ago (US3-03)
         $item->update(['status' => 'loaned']);
@@ -281,6 +286,7 @@ class LoanReturnControllerTest extends TestCase
         $cuscoLibrarian = User::where('email', 'librarian.cusco@folium.org')->firstOrFail();
         $reader = User::where('email', 'reader@folium.org')->firstOrFail();
         $item = Item::where('barcode', 'CAS-N1')->firstOrFail();
+        $initialTransferCount = Transfer::count();
 
         Sanctum::actingAs($limaLibrarian);
         $this->postJson('/api/v1/loans', [
@@ -306,6 +312,6 @@ class LoanReturnControllerTest extends TestCase
         // Atomicity verified: loan remains open and item remains loaned
         $this->assertDatabaseHas('items', ['id' => $item->id, 'status' => 'loaned', 'current_branch_id' => 1]);
         $this->assertSame(1, Loan::where('item_id', $item->id)->whereNull('returned_at')->count());
-        $this->assertDatabaseCount('transfers', 0);
+        $this->assertDatabaseCount('transfers', $initialTransferCount);
     }
 }

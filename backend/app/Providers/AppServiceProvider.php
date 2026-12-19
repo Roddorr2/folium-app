@@ -3,12 +3,14 @@
 namespace App\Providers;
 
 use App\Domain\Contracts\CirculationRepositoryInterface;
+use App\Domain\Contracts\NotifierInterface;
 use App\Domain\Contracts\TransferRepositoryInterface;
 use App\Domain\Contracts\WorkRepositoryInterface;
 use App\Domain\Services\CirculationService;
 use App\Domain\Services\TransferService;
 use App\Domain\Strategies\InterBranchTransfer;
 use App\Domain\Strategies\SameBranchTransfer;
+use App\Infrastructure\Notifications\LogNotifier;
 use App\Infrastructure\Persistence\EloquentCirculationRepository;
 use App\Infrastructure\Persistence\EloquentTransferRepository;
 use App\Infrastructure\Persistence\EloquentWorkRepository;
@@ -33,6 +35,7 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(WorkRepositoryInterface::class, EloquentWorkRepository::class);
         $this->app->bind(CirculationRepositoryInterface::class, EloquentCirculationRepository::class);
         $this->app->bind(TransferRepositoryInterface::class, EloquentTransferRepository::class);
+        $this->app->bind(NotifierInterface::class, LogNotifier::class);
 
         $this->app->bind(TransferService::class, function ($app) {
             return new TransferService(
@@ -41,6 +44,8 @@ class AppServiceProvider extends ServiceProvider
                     new InterBranchTransfer,
                     new SameBranchTransfer,
                 ],
+                notifier: $app->make(NotifierInterface::class),
+                eventDispatcher: fn (object $event) => event($event),
             );
         });
 

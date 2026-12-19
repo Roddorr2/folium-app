@@ -8,6 +8,7 @@ use App\Domain\Contracts\TransferRepositoryInterface;
 use App\Models\Item;
 use App\Models\Transfer;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Schema;
 
 class EloquentTransferRepository implements TransferRepositoryInterface
 {
@@ -25,6 +26,7 @@ class EloquentTransferRepository implements TransferRepositoryInterface
             'destination_branch_id',
             'user_id',
             'requested_by_user_id',
+            'reported_by_user_id',
             'status',
             'reason',
             'resolved_at',
@@ -73,6 +75,7 @@ class EloquentTransferRepository implements TransferRepositoryInterface
             'originBranch:id,name',
             'destinationBranch:id,name',
             'requestedByUser:id,name',
+            'reportedByUser:id,name',
         ]);
 
         return $this->mapTransfer($transfer);
@@ -101,11 +104,14 @@ class EloquentTransferRepository implements TransferRepositoryInterface
 
     public function updateTransferStatusWithAudit(string|int $transferId, string $status, array $auditData): bool
     {
-        return Transfer::where('id', $transferId)->update([
-            'status' => $status,
-            'reason' => $auditData['reason'] ?? null,
-            'resolved_at' => $auditData['resolved_at'] ?? now(),
-        ]) === 1;
+        return Transfer::where('id', $transferId)
+            ->whereIn('status', ['in_transit', 'pending'])
+            ->update([
+                'status' => $status,
+                'reason' => $auditData['reason'] ?? null,
+                'reported_by_user_id' => $auditData['reported_by_user_id'] ?? null,
+                'resolved_at' => $auditData['resolved_at'] ?? now(),
+            ]) === 1;
     }
 
     public function findById(string|int $transferId): ?array
@@ -117,6 +123,7 @@ class EloquentTransferRepository implements TransferRepositoryInterface
             'destination_branch_id',
             'user_id',
             'requested_by_user_id',
+            'reported_by_user_id',
             'status',
             'reason',
             'resolved_at',
@@ -128,6 +135,7 @@ class EloquentTransferRepository implements TransferRepositoryInterface
             'originBranch:id,name',
             'destinationBranch:id,name',
             'requestedByUser:id,name',
+            'reportedByUser:id,name',
         ])->find($transferId);
 
         return $transfer ? $this->mapTransfer($transfer) : null;
@@ -142,6 +150,7 @@ class EloquentTransferRepository implements TransferRepositoryInterface
             'destination_branch_id',
             'user_id',
             'requested_by_user_id',
+            'reported_by_user_id',
             'status',
             'reason',
             'resolved_at',
@@ -159,6 +168,7 @@ class EloquentTransferRepository implements TransferRepositoryInterface
             'originBranch:id,name',
             'destinationBranch:id,name',
             'requestedByUser:id,name',
+            'reportedByUser:id,name',
         ]);
 
         return $this->mapTransfer($transfer);
@@ -209,6 +219,34 @@ class EloquentTransferRepository implements TransferRepositoryInterface
     }
 
     /**
+     * Cancel any pending/ready reservations linked to the lost item when reservations table is present.
+     *
+     * @return array<int, int|string>
+     */
+    public function cancelActiveReservationsForItem(string|int $itemId, string $reason): array
+    {
+        if (! Schema::hasTable('reservations') || ! Schema::hasColumn('reservations', 'item_id')) {
+            return [];
+        }
+
+        $query = DB::table('reservations')
+            ->where('item_id', $itemId)
+            ->whereIn('status', ['pending', 'ready', 'assigned', 'active']);
+
+        $affectedUserIds = $query->pluck('user_id')->filter()->unique()->values()->all();
+
+        if (! empty($affectedUserIds)) {
+            $update = ['status' => 'cancelled'];
+            if (Schema::hasColumn('reservations', 'updated_at')) {
+                $update['updated_at'] = now();
+            }
+            $query->update($update);
+        }
+
+        return $affectedUserIds;
+    }
+
+    /**
      * @return array<string, mixed>
      */
     private function mapTransfer(Transfer $transfer): array
@@ -220,6 +258,7 @@ class EloquentTransferRepository implements TransferRepositoryInterface
         $originBranch = $transfer->relationLoaded('originBranch') ? $transfer->originBranch : null;
         $destinationBranch = $transfer->relationLoaded('destinationBranch') ? $transfer->destinationBranch : null;
         $requestedByUser = $transfer->relationLoaded('requestedByUser') ? $transfer->requestedByUser : null;
+        $reportedByUser = $transfer->relationLoaded('reportedByUser') ? $transfer->reportedByUser : null;
 
         return [
             'id' => $transfer->id,
@@ -235,6 +274,8 @@ class EloquentTransferRepository implements TransferRepositoryInterface
             'user_id' => $transfer->user_id,
             'requested_by_user_id' => $transfer->requested_by_user_id,
             'requested_by_name' => $requestedByUser?->name,
+            'reported_by_user_id' => $transfer->reported_by_user_id,
+            'reported_by_name' => $reportedByUser?->name,
             'status' => $transfer->status,
             'reason' => $transfer->reason,
             'resolved_at' => $transfer->resolved_at?->toIso8601String(),
