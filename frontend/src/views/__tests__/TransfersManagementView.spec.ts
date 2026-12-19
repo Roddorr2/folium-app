@@ -21,6 +21,22 @@ const cuscoLibrarian: User = {
   branch: { id: 3, name: 'Sede Cusco' }
 };
 
+const networkLibrarian: User = {
+  id: 2,
+  name: 'Coordinador de Red',
+  shortName: 'Coordinador d.',
+  initials: 'CR',
+  email: 'network.librarian@folium.org',
+  role: {
+    id: 4,
+    key: 'network_librarian',
+    displayName: 'Bibliotecario de Red',
+    shortLabel: 'Bib. de Red',
+    badgeVariant: 'crimson'
+  },
+  branch: null
+};
+
 const sampleTransfers = [
   {
     id: 11,
@@ -80,6 +96,10 @@ describe('TransfersManagementView (RF5.2 / RF5.3 / ILL-01)', () => {
     expect(confirmButtons).toHaveLength(1);
     expect(wrapper.text()).toContain('Esperando recepción en Sede Lima Central');
 
+    // Local librarian must NOT see Declarar Extravío button (RF5.6 RBAC)
+    const lostButtons = wrapper.findAll('button').filter(b => b.text().includes('Declarar Extravío'));
+    expect(lostButtons).toHaveLength(0);
+
     const shelfInput = wrapper.find('input[aria-label="Nueva ubicación en estante para transferencia 11"]');
     await shelfInput.setValue('ESTANTE-C88');
     await confirmButtons[0].trigger('click');
@@ -87,6 +107,59 @@ describe('TransfersManagementView (RF5.2 / RF5.3 / ILL-01)', () => {
 
     expect(receiveSpy).toHaveBeenCalledTimes(1);
     expect(receiveSpy).toHaveBeenCalledWith(11, { shelf_location: 'ESTANTE-C88' });
+    expect(wrapper.emitted('transfer-received')).toBeTruthy();
+  });
+
+  it('allows network librarian to declare a transfer lost with inline reason validation (RF5.6 / US4-04 / ILL-02)', async () => {
+    useAuth().login(networkLibrarian, 'net-token');
+
+    vi.spyOn(apiService, 'getTransfers').mockResolvedValue({
+      status: 'success',
+      data: sampleTransfers
+    });
+    const markLostSpy = vi.spyOn(apiService, 'markTransferLost').mockResolvedValue({
+      status: 'failed',
+      message: 'Incidencia procesada.',
+      data: { ...sampleTransfers[0], status: 'failed', itemStatus: 'lost' }
+    });
+
+    const wrapper = mount(TransfersManagementView, {
+      global: {
+        stubs: {
+          Teleport: true
+        }
+      }
+    });
+    await flushPromises();
+
+    const lostButtons = wrapper.findAll('button').filter(b => b.text().includes('Declarar Extravío'));
+    expect(lostButtons).toHaveLength(2);
+
+    // Open incident confirmation modal for transfer #11
+    await lostButtons[0].trigger('click');
+    await flushPromises();
+
+    expect(wrapper.text()).toContain('Declarar Extravío en Tránsito');
+
+    // Trying to submit without a valid reason shows inline error and blocks API call
+    const confirmLostBtn = wrapper.findAll('button').find(b => b.text().includes('Confirmar Extravío'));
+    expect(confirmLostBtn).toBeDefined();
+    await confirmLostBtn!.trigger('click');
+    await flushPromises();
+
+    expect(markLostSpy).not.toHaveBeenCalled();
+    expect(wrapper.text()).toContain('Debes indicar el motivo de la incidencia');
+
+    // Enter valid reason and confirm
+    const reasonInput = wrapper.find('#incident-reason-input');
+    await reasonInput.setValue('Ejemplar sin registro de llegada tras 15 días en valija intersede.');
+    await confirmLostBtn!.trigger('click');
+    await flushPromises();
+
+    expect(markLostSpy).toHaveBeenCalledTimes(1);
+    expect(markLostSpy).toHaveBeenCalledWith(11, {
+      reason: 'Ejemplar sin registro de llegada tras 15 días en valija intersede.'
+    });
     expect(wrapper.emitted('transfer-received')).toBeTruthy();
   });
 });

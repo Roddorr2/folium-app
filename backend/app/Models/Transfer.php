@@ -15,6 +15,7 @@ class Transfer extends Model
         'destination_branch_id',
         'user_id',
         'requested_by_user_id',
+        'reported_by_user_id',
         'status',
         'reason',
         'resolved_at',
@@ -47,5 +48,10 @@ class Transfer extends Model
     public function requestedByUser(): BelongsTo
     {
         return $this->belongsTo(User::class, 'requested_by_user_id');
+    }
+
+    public function reportedByUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reported_by_user_id');
     }
 }

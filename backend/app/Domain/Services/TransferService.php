@@ -10,6 +10,7 @@ use App\Domain\Contracts\TransferStrategyInterface;
 use App\Domain\Events\ItemLostInTransitEvent;
 use App\Domain\Exceptions\TransferConflictException;
 use App\Domain\Exceptions\TransferNotFoundException;
+use Closure;
 use DateTimeImmutable;
 use DomainException;
 
@@ -17,11 +18,13 @@ class TransferService
 {
     /**
      * @param  array<TransferStrategyInterface>  $strategies
+     * @param  (Closure(object): void)|null  $eventDispatcher
      */
     public function __construct(
         private TransferRepositoryInterface $repository,
         private array $strategies,
-        private ?NotifierInterface $notifier = null
+        private ?NotifierInterface $notifier = null,
+        private ?Closure $eventDispatcher = null
     ) {}
 
     /**
@@ -182,65 +185,110 @@ class TransferService
     }
 
     /**
-     * Resolution of ILL transit failures and item losses (RF5.6 / US4-04).
+     * Resolution of ILL transit failures and item losses (RF5.6 / US4-04 / ILL-02).
      */
     public function markAsLost(string|int $transferId, string $reason, string|int $reportedByUserId): array
     {
-        return $this->repository->transaction(function () use ($transferId, $reason, $reportedByUserId): array {
+        $cleanReason = trim($reason);
+        if ($cleanReason === '') {
+            throw new DomainException('Debes indicar un motivo para declarar el extravío del ejemplar.');
+        }
+
+        return $this->repository->transaction(function () use ($transferId, $cleanReason, $reportedByUserId): array {
             $transfer = $this->repository->findByIdForUpdate($transferId);
             if (! $transfer) {
                 throw new TransferNotFoundException("La solicitud de transferencia ID {$transferId} no fue encontrada.");
             }
 
-            if (! in_array($transfer['status'], ['in_transit', 'pending'], true)) {
-                throw new TransferConflictException("Solo se pueden declarar extravíos para transferencias en estado 'in_transit' o 'pending'.");
+            $currentStatus = (string) ($transfer['status'] ?? '');
+            if (! in_array($currentStatus, ['in_transit', 'pending'], true)) {
+                throw new TransferConflictException("Solo se pueden declarar extravíos para transferencias en estado 'in_transit' o 'pending' (Estado actual: {$currentStatus}).");
             }
 
             $now = (new DateTimeImmutable)->format('Y-m-d H:i:s');
 
-            // 1. Transition Item status to 'lost'
-            $this->repository->updateItemBranchAndStatus(
+            // 1. Conditionally transition transfer log to 'failed' with audit detail
+            $transferUpdated = $this->repository->updateTransferStatusWithAudit($transferId, 'failed', [
+                'reason' => $cleanReason,
+                'reported_by_user_id' => $reportedByUserId,
+                'resolved_at' => $now,
+            ]);
+
+            if (! $transferUpdated) {
+                throw new TransferConflictException("La transferencia {$transferId} ya fue resuelta o cerrada anteriormente.");
+            }
+
+            // 2. Transition Item status to 'lost' atomically inside the same transaction
+            $itemUpdated = $this->repository->updateItemBranchAndStatus(
                 $transfer['item_id'],
                 $transfer['origin_branch_id'],
                 'lost'
             );
 
-            // 2. Update transfer log to 'failed' with audit detail
-            $this->repository->updateTransferStatusWithAudit($transferId, 'failed', [
-                'reason' => $reason,
-                'reported_by_user_id' => $reportedByUserId,
-                'resolved_at' => $now,
-            ]);
-
-            // 3. Notify affected reader if reservation was associated
-            $affectedUserId = $transfer['user_id'] ?? $transfer['requested_by_user_id'] ?? null;
-            if ($affectedUserId && $this->notifier) {
-                $this->notifier->notifyUser(
-                    $affectedUserId,
-                    'Tu solicitud de préstamo intersede fue cancelada debido a una incidencia en transporte. El ejemplar fue reportado como extraviado.',
-                    ['transfer_id' => $transferId, 'item_id' => $transfer['item_id'], 'reason' => $reason]
-                );
+            if (! $itemUpdated) {
+                throw new TransferConflictException("No fue posible actualizar el ejemplar ID {$transfer['item_id']} a estado 'lost'.");
             }
 
-            // 4. Dispatch domain event
-            ItemLostInTransitEvent::dispatch(
-                $transferId,
+            // 3. Detach/cancel any active reservations associated with the lost item
+            $cancelledReservationUserIds = $this->repository->cancelActiveReservationsForItem(
                 $transfer['item_id'],
-                $affectedUserId,
-                $reason,
-                $now
+                $cleanReason
             );
 
-            return [
-                'transfer_id' => $transferId,
-                'item_id' => $transfer['item_id'],
-                'item_status' => 'lost',
+            // 4. Notify affected reader(s) if associated
+            $primaryAffectedUserId = $transfer['user_id'] ?? $transfer['requested_by_user_id'] ?? null;
+            $recipientIds = array_values(array_unique(array_filter(
+                array_merge([$primaryAffectedUserId], $cancelledReservationUserIds),
+                fn ($id) => $id !== null && $id !== ''
+            )));
+
+            $notifiedUserIds = [];
+            if ($this->notifier !== null) {
+                foreach ($recipientIds as $recipientId) {
+                    $sent = $this->notifier->notifyUser(
+                        $recipientId,
+                        'Tu solicitud de préstamo intersede fue cancelada debido a una incidencia en transporte. El ejemplar fue reportado como extraviado.',
+                        [
+                            'transfer_id' => (int) $transferId,
+                            'item_id' => (int) $transfer['item_id'],
+                            'reason' => $cleanReason,
+                            'reported_by_user_id' => (int) $reportedByUserId,
+                        ]
+                    );
+
+                    if ($sent) {
+                        $notifiedUserIds[] = $recipientId;
+                    }
+                }
+            }
+
+            // 5. Dispatch pure domain event via injected dispatcher (framework-agnostic)
+            if ($this->eventDispatcher !== null) {
+                ($this->eventDispatcher)(new ItemLostInTransitEvent(
+                    transferId: $transferId,
+                    itemId: $transfer['item_id'],
+                    affectedUserId: $primaryAffectedUserId,
+                    reportedByUserId: $reportedByUserId,
+                    reason: $cleanReason,
+                    reportedAt: $now
+                ));
+            }
+
+            $updated = $this->repository->findById($transferId) ?? $transfer;
+
+            return array_merge($updated, [
+                'transfer_id' => (int) $transferId,
+                'item_id' => (int) $transfer['item_id'],
+                'status' => 'failed',
                 'transfer_status' => 'failed',
-                'reason' => $reason,
-                'reported_by_user_id' => $reportedByUserId,
-                'resolved_at' => $now,
+                'item_status' => 'lost',
+                'reason' => $cleanReason,
+                'reported_by_user_id' => (int) $reportedByUserId,
+                'resolved_at' => $updated['resolved_at'] ?? $now,
+                'cancelled_reservations_count' => count($cancelledReservationUserIds),
+                'notified_user_ids' => $notifiedUserIds,
                 'message' => 'Incidencia en transporte procesada. El ejemplar ha sido marcado como extraviado.',
-            ];
+            ]);
         });
     }
 }

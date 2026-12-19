@@ -19,6 +19,7 @@ class TransferDetailResource extends JsonResource
         $originId = data_get($this->resource, 'origin_branch_id');
         $destinationId = data_get($this->resource, 'destination_branch_id');
         $requestedById = data_get($this->resource, 'requested_by_user_id');
+        $reportedById = data_get($this->resource, 'reported_by_user_id');
 
         return [
             'id' => (int) (data_get($this->resource, 'id') ?? data_get($this->resource, 'transfer_id')),
@@ -38,6 +39,10 @@ class TransferDetailResource extends JsonResource
             'requestedBy' => $requestedById !== null ? [
                 'id' => (int) $requestedById,
                 'name' => data_get($this->resource, 'requested_by_name'),
+            ] : null,
+            'reportedBy' => $reportedById !== null ? [
+                'id' => (int) $reportedById,
+                'name' => data_get($this->resource, 'reported_by_name'),
             ] : null,
             'status' => (string) data_get($this->resource, 'status'),
             'reason' => data_get($this->resource, 'reason'),

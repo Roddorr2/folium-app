@@ -100,26 +100,39 @@
           </div>
         </div>
 
-        <!-- Right Actions (Confirm Receipt for authorized destination branch) -->
+        <!-- Right Actions (Confirm Receipt / Declare Lost) -->
         <div
-          v-if="transfer.status === 'in_transit' && canConfirmReceipt(transfer)"
+          v-if="(transfer.status === 'in_transit' || transfer.status === 'pending') && (canConfirmReceipt(transfer) || canMarkLost)"
           class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2 shrink-0"
         >
-          <input
-            v-model="shelfInputs[transfer.id]"
-            type="text"
-            :aria-label="'Nueva ubicación en estante para transferencia ' + transfer.id"
-            placeholder="Estante destino (opcional)"
-            class="px-3 py-2 rounded-xl bg-[#FBF9F4] border border-[#E2DCCF] text-xs font-mono text-[#1C241E] focus:outline-none focus:ring-2 focus:ring-[#2D5A3F]/20 focus:border-[#2D5A3F] w-full sm:w-48"
-          />
+          <template v-if="transfer.status === 'in_transit' && canConfirmReceipt(transfer)">
+            <input
+              v-model="shelfInputs[transfer.id]"
+              type="text"
+              :aria-label="'Nueva ubicación en estante para transferencia ' + transfer.id"
+              placeholder="Estante destino (opcional)"
+              class="px-3 py-2 rounded-xl bg-[#FBF9F4] border border-[#E2DCCF] text-xs font-mono text-[#1C241E] focus:outline-none focus:ring-2 focus:ring-[#2D5A3F]/20 focus:border-[#2D5A3F] w-full sm:w-48"
+            />
+            <button
+              type="button"
+              :disabled="receivingId === transfer.id || reportingLostId === transfer.id"
+              @click="confirmReceipt(transfer)"
+              class="px-4 py-2.5 min-h-[40px] rounded-xl bg-[#2D5A3F] hover:bg-[#224430] text-[#F9F6F0] text-xs font-bold shadow-xs transition-colors flex items-center justify-center gap-1.5 disabled:opacity-50 whitespace-nowrap"
+            >
+              <CheckCircle2 class="w-4 h-4 shrink-0" />
+              <span>{{ receivingId === transfer.id ? 'Confirmando...' : 'Confirmar Recepción' }}</span>
+            </button>
+          </template>
+
           <button
+            v-if="canMarkLost"
             type="button"
-            :disabled="receivingId === transfer.id"
-            @click="confirmReceipt(transfer)"
-            class="px-4 py-2.5 min-h-[40px] rounded-xl bg-[#2D5A3F] hover:bg-[#224430] text-[#F9F6F0] text-xs font-bold shadow-xs transition-colors flex items-center justify-center gap-1.5 disabled:opacity-50 whitespace-nowrap"
+            :disabled="receivingId === transfer.id || reportingLostId === transfer.id"
+            @click="openMarkLostModal(transfer)"
+            class="px-3.5 py-2.5 min-h-[40px] rounded-xl bg-[#F9EDED] hover:bg-[#F2DFDF] text-[#8C433E] border border-[#8C433E]/30 text-xs font-bold transition-colors flex items-center justify-center gap-1.5 disabled:opacity-50 whitespace-nowrap"
           >
-            <CheckCircle2 class="w-4 h-4 shrink-0" />
-            <span>{{ receivingId === transfer.id ? 'Confirmando...' : 'Confirmar Recepción' }}</span>
+            <AlertTriangle class="w-4 h-4 shrink-0" />
+            <span>Declarar Extravío</span>
           </button>
         </div>
 
@@ -131,12 +144,76 @@
         </div>
       </div>
     </div>
+
+    <!-- Incident / Lost-in-Transit Confirmation Modal (RF5.6 / US4-04) -->
+    <ConfirmModal
+      :is-open="isIncidentModalOpen"
+      title="Declarar Extravío en Tránsito"
+      message="Esta acción marcará la transferencia como fallida y cambiará permanentemente el ejemplar a estado extraviado."
+      confirm-label="Confirmar Extravío"
+      cancel-label="Cancelar"
+      :is-destructive="true"
+      :is-submitting="reportingLostId !== null"
+      @confirm="submitMarkLost"
+      @cancel="closeMarkLostModal"
+    >
+      <template #context>
+        <div v-if="incidentTransfer" class="space-y-3">
+          <div class="p-3 rounded-xl bg-[#F5F1E8] border border-[#E3DAC9] text-xs space-y-1">
+            <div class="flex items-center justify-between gap-2">
+              <span class="font-mono font-bold text-[#2D5A3F]">ILL-#{{ incidentTransfer.id }}</span>
+              <span class="font-mono font-semibold text-[#1C241E]">
+                {{ incidentTransfer.barcode || `Ejemplar #${incidentTransfer.itemId}` }}
+              </span>
+            </div>
+            <p class="font-serif font-bold text-[#1C241E] truncate">
+              {{ incidentTransfer.workTitle || `Ejemplar #${incidentTransfer.itemId}` }}
+            </p>
+            <p class="text-[11px] text-[#4A584E]">
+              {{ incidentTransfer.originBranch?.name || `Sede #${incidentTransfer.originBranch?.id}` }}
+              →
+              {{ incidentTransfer.destinationBranch?.name || `Sede #${incidentTransfer.destinationBranch?.id}` }}
+            </p>
+          </div>
+
+          <div class="space-y-1.5">
+            <label for="incident-reason-input" class="block text-xs font-semibold text-[#1C241E]">
+              Motivo de la incidencia o extravío <span class="text-[#8C433E]">*</span>
+            </label>
+            <textarea
+              id="incident-reason-input"
+              v-model="incidentReason"
+              rows="3"
+              maxlength="500"
+              placeholder="Ej. Ejemplar sin registro de llegada tras 15 días en valija intersede."
+              @blur="incidentReasonTouched = true"
+              @input="incidentReasonTouched = true"
+              :aria-invalid="incidentReasonTouched && !!incidentReasonError"
+              :class="[
+                'w-full px-3 py-2 rounded-xl bg-[#FBF9F4] border text-xs text-[#1C241E] placeholder-[#7D8D81] focus:outline-none focus:ring-2 transition-colors',
+                incidentReasonTouched && incidentReasonError
+                  ? 'border-[#8C433E] focus:ring-[#8C433E]/20 focus:border-[#8C433E]'
+                  : 'border-[#E2DCCF] focus:ring-[#2D5A3F]/20 focus:border-[#2D5A3F]'
+              ]"
+            ></textarea>
+            <p
+              v-if="incidentReasonTouched && incidentReasonError"
+              role="alert"
+              class="text-[11px] font-medium text-[#8C433E]"
+            >
+              {{ incidentReasonError }}
+            </p>
+          </div>
+        </div>
+      </template>
+    </ConfirmModal>
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue';
-import { Truck, RefreshCw, ArrowRight, CheckCircle2 } from 'lucide-vue-next';
+import { ref, reactive, computed, onMounted } from 'vue';
+import { Truck, RefreshCw, ArrowRight, CheckCircle2, AlertTriangle } from 'lucide-vue-next';
+import ConfirmModal from '../components/ConfirmModal.vue';
 import { apiService } from '../services/api';
 import { useAuth } from '../composables/useAuth';
 import { useToast } from '../composables/useToast';
@@ -149,7 +226,8 @@ const toast = useToast();
 const statusTabs = [
   { value: 'in_transit', label: 'En Tránsito' },
   { value: 'all', label: 'Todas' },
-  { value: 'completed', label: 'Completadas' }
+  { value: 'completed', label: 'Completadas' },
+  { value: 'failed', label: 'Incidencias' }
 ];
 
 const selectedStatus = ref('in_transit');
@@ -157,7 +235,31 @@ const transfers = ref([]);
 const isLoading = ref(false);
 const errorMessage = ref('');
 const receivingId = ref(null);
+const reportingLostId = ref(null);
 const shelfInputs = reactive({});
+
+const isIncidentModalOpen = ref(false);
+const incidentTransfer = ref(null);
+const incidentReason = ref('');
+const incidentReasonTouched = ref(false);
+
+const canMarkLost = computed(() => {
+  return userRole.value === 'admin' || userRole.value === 'network_librarian';
+});
+
+const incidentReasonError = computed(() => {
+  const trimmed = String(incidentReason.value || '').trim();
+  if (!trimmed) {
+    return 'Debes indicar el motivo de la incidencia o extravío en transporte.';
+  }
+  if (trimmed.length < 5) {
+    return 'El motivo del extravío debe tener al menos 5 caracteres.';
+  }
+  if (trimmed.length > 500) {
+    return 'El motivo del extravío no puede exceder los 500 caracteres.';
+  }
+  return '';
+});
 
 const statusLabel = (status) => {
   const labels = {
@@ -240,6 +342,63 @@ const confirmReceipt = async (transfer) => {
     });
   } finally {
     receivingId.value = null;
+  }
+};
+
+const openMarkLostModal = (transfer) => {
+  incidentTransfer.value = transfer;
+  incidentReason.value = '';
+  incidentReasonTouched.value = false;
+  isIncidentModalOpen.value = true;
+};
+
+const closeMarkLostModal = () => {
+  if (reportingLostId.value !== null) return;
+  isIncidentModalOpen.value = false;
+  incidentTransfer.value = null;
+  incidentReason.value = '';
+  incidentReasonTouched.value = false;
+};
+
+const submitMarkLost = async () => {
+  incidentReasonTouched.value = true;
+  if (!incidentTransfer.value || incidentReasonError.value) {
+    return;
+  }
+
+  const target = incidentTransfer.value;
+  reportingLostId.value = target.id;
+  try {
+    await apiService.markTransferLost(target.id, {
+      reason: String(incidentReason.value).trim()
+    });
+
+    toast.add({
+      title: 'Extravío Registrado',
+      message: `La transferencia ILL-#${target.id} fue cerrada como fallida y el ejemplar ${target.barcode || `#${target.itemId}`} quedó marcado como extraviado.`,
+      type: 'info',
+      tag: 'Incidencia ILL'
+    });
+
+    isIncidentModalOpen.value = false;
+    incidentTransfer.value = null;
+    incidentReason.value = '';
+    incidentReasonTouched.value = false;
+
+    await loadTransfers();
+    emit('transfer-received');
+  } catch (err) {
+    const validationError = err?.data?.errors
+      ? Object.values(err.data.errors).flat()[0]
+      : null;
+    toast.add({
+      title: 'Error al Declarar Extravío',
+      message: err?.data?.message || validationError || err?.message || 'No fue posible registrar la incidencia en transporte.',
+      type: 'error',
+      tag: 'Incidencia ILL'
+    });
+  } finally {
+    reportingLostId.value = null;
   }
 };
 
