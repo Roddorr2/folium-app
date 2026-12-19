@@ -50,13 +50,17 @@ class TransferControllerTest extends TestCase
 
         $response->assertStatus(201)
             ->assertJsonPath('status', 'created')
-            ->assertJsonPath('data.item_id', $item->id)
+            ->assertJsonPath('data.itemId', $item->id)
             ->assertJsonPath('data.barcode', 'CAS-N1')
-            ->assertJsonPath('data.origin_branch_id', 1)
-            ->assertJsonPath('data.destination_branch_id', 3)
+            ->assertJsonPath('data.originBranch.id', 1)
+            ->assertJsonPath('data.destinationBranch.id', 3)
             ->assertJsonPath('data.status', 'in_transit')
-            ->assertJsonPath('data.item_status', 'in_transit')
-            ->assertJsonPath('data.requested_by_user_id', $reader->id);
+            ->assertJsonPath('data.itemStatus', 'in_transit')
+            ->assertJsonPath('data.requestedBy.id', $reader->id);
+
+        $this->assertArrayNotHasKey('created_at', $response->json('data'));
+        $this->assertArrayNotHasKey('origin_branch_id', $response->json('data'));
+        $this->assertArrayNotHasKey('user_id', $response->json('data'));
 
         $this->assertDatabaseHas('items', [
             'id' => $item->id,
@@ -154,8 +158,8 @@ class TransferControllerTest extends TestCase
             ->assertJsonPath('status', 'completed')
             ->assertJsonPath('data.id', $transferId)
             ->assertJsonPath('data.status', 'completed')
-            ->assertJsonPath('data.item_status', 'available')
-            ->assertJsonPath('data.shelf_location', 'ESTANTE-C99');
+            ->assertJsonPath('data.itemStatus', 'available')
+            ->assertJsonPath('data.shelfLocation', 'ESTANTE-C99');
 
         $this->assertDatabaseHas('items', [
             'id' => $item->id,
@@ -207,13 +211,15 @@ class TransferControllerTest extends TestCase
         $listedIds = collect($listRes->json('data'))->pluck('id')->all();
         $this->assertContains($tLimaToCusco, $listedIds);
         $this->assertNotContains($tCuscoToSur, $listedIds);
+        $this->assertArrayNotHasKey('requestedBy', $listRes->json('data.0'));
+        $this->assertArrayNotHasKey('created_at', $listRes->json('data.0'));
 
         // Cusco librarian (branch 3) CAN receive Lima -> Cusco without passing shelf_location
         Sanctum::actingAs($cuscoLibrarian);
         $this->postJson("/api/v1/transfers/{$tLimaToCusco}/receive")
             ->assertStatus(200)
-            ->assertJsonPath('data.item_status', 'available')
-            ->assertJsonPath('data.shelf_location', $limaItem->shelf_location);
+            ->assertJsonPath('data.itemStatus', 'available')
+            ->assertJsonPath('data.shelfLocation', $limaItem->shelf_location);
     }
 
     #[Test]
@@ -243,7 +249,7 @@ class TransferControllerTest extends TestCase
         $this->postJson("/api/v1/transfers/{$repatriationId}/receive")
             ->assertStatus(200)
             ->assertJsonPath('data.status', 'completed')
-            ->assertJsonPath('data.item_status', 'available');
+            ->assertJsonPath('data.itemStatus', 'available');
 
         $this->assertDatabaseHas('items', [
             'id' => $item->id,

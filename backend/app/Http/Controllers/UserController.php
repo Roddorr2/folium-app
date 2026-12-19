@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
-use App\Http\Resources\RoleResource;
-use App\Http\Resources\UserResource;
+use App\Http\Resources\RoleSummaryResource;
+use App\Http\Resources\UserDetailResource;
+use App\Http\Resources\UserSummaryResource;
 use App\Models\Role;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
@@ -16,30 +17,36 @@ use Illuminate\Support\Facades\Hash;
 class UserController extends Controller
 {
     /**
-     * GET /api/v1/users - List all staff users and readers with role & branch.
+     * GET /api/v1/users - List all staff users and readers with constrained role & branch summaries.
      */
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
         Gate::authorize('viewAny', User::class);
 
-        $users = User::with(['role', 'branch'])->orderBy('created_at', 'desc')->get();
+        $users = User::select(['id', 'name', 'email', 'dni', 'role_id', 'branch_id', 'suspended_until'])
+            ->with([
+                'role:id,name,display_name',
+                'branch:id,name',
+            ])
+            ->orderByDesc('id')
+            ->get();
 
         return response()->json([
             'status' => 'success',
-            'data' => UserResource::collection($users),
+            'data' => UserSummaryResource::collection($users)->resolve($request),
         ]);
     }
 
     /**
      * GET /api/v1/roles - List available system roles with presentation metadata.
      */
-    public function roles(): JsonResponse
+    public function roles(Request $request): JsonResponse
     {
-        $roles = Role::all();
+        $roles = Role::select(['id', 'name', 'display_name', 'description'])->get();
 
         return response()->json([
             'status' => 'success',
-            'data' => RoleResource::collection($roles),
+            'data' => RoleSummaryResource::collection($roles)->resolve($request),
         ]);
     }
 
@@ -82,12 +89,15 @@ class UserController extends Controller
             'dni' => $dni,
         ]);
 
-        $user->load(['role', 'branch']);
+        $user->load([
+            'role:id,name,display_name,description',
+            'branch:id,name,city,address',
+        ]);
 
         return response()->json([
             'status' => 'created',
             'message' => 'Usuario registrado exitosamente',
-            'data' => new UserResource($user),
+            'data' => (new UserDetailResource($user))->resolve($request),
         ], 201);
     }
 
@@ -150,12 +160,15 @@ class UserController extends Controller
         }
 
         $user->update($validated);
-        $user->load(['role', 'branch']);
+        $user->load([
+            'role:id,name,display_name,description',
+            'branch:id,name,city,address',
+        ]);
 
         return response()->json([
             'status' => 'updated',
             'message' => 'Usuario actualizado correctamente',
-            'data' => new UserResource($user),
+            'data' => (new UserDetailResource($user))->resolve($request),
         ]);
     }
 

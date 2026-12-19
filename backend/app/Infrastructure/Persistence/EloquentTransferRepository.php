@@ -18,11 +18,23 @@ class EloquentTransferRepository implements TransferRepositoryInterface
 
     public function listTransfers(?string $status = null, string|int|null $branchId = null): array
     {
-        $query = Transfer::with([
-            'item.manifestation.expression.work',
-            'originBranch',
-            'destinationBranch',
-            'requestedByUser',
+        $query = Transfer::select([
+            'id',
+            'item_id',
+            'origin_branch_id',
+            'destination_branch_id',
+            'user_id',
+            'requested_by_user_id',
+            'status',
+            'reason',
+            'resolved_at',
+        ])->with([
+            'item:id,manifestation_id,barcode,shelf_location,status',
+            'item.manifestation:id,expression_id',
+            'item.manifestation.expression:id,work_id',
+            'item.manifestation.expression.work:id,title',
+            'originBranch:id,name',
+            'destinationBranch:id,name',
         ])->latest('id');
 
         if ($status !== null && $status !== '' && $status !== 'all') {
@@ -54,10 +66,13 @@ class EloquentTransferRepository implements TransferRepositoryInterface
         ]);
 
         $transfer->load([
-            'item.manifestation.expression.work',
-            'originBranch',
-            'destinationBranch',
-            'requestedByUser',
+            'item:id,manifestation_id,barcode,shelf_location,status',
+            'item.manifestation:id,expression_id',
+            'item.manifestation.expression:id,work_id',
+            'item.manifestation.expression.work:id,title',
+            'originBranch:id,name',
+            'destinationBranch:id,name',
+            'requestedByUser:id,name',
         ]);
 
         return $this->mapTransfer($transfer);
@@ -95,11 +110,24 @@ class EloquentTransferRepository implements TransferRepositoryInterface
 
     public function findById(string|int $transferId): ?array
     {
-        $transfer = Transfer::with([
-            'item.manifestation.expression.work',
-            'originBranch',
-            'destinationBranch',
-            'requestedByUser',
+        $transfer = Transfer::select([
+            'id',
+            'item_id',
+            'origin_branch_id',
+            'destination_branch_id',
+            'user_id',
+            'requested_by_user_id',
+            'status',
+            'reason',
+            'resolved_at',
+        ])->with([
+            'item:id,manifestation_id,barcode,shelf_location,status',
+            'item.manifestation:id,expression_id',
+            'item.manifestation.expression:id,work_id',
+            'item.manifestation.expression.work:id,title',
+            'originBranch:id,name',
+            'destinationBranch:id,name',
+            'requestedByUser:id,name',
         ])->find($transferId);
 
         return $transfer ? $this->mapTransfer($transfer) : null;
@@ -107,17 +135,30 @@ class EloquentTransferRepository implements TransferRepositoryInterface
 
     public function findByIdForUpdate(string|int $transferId): ?array
     {
-        $transfer = Transfer::where('id', $transferId)->lockForUpdate()->first();
+        $transfer = Transfer::select([
+            'id',
+            'item_id',
+            'origin_branch_id',
+            'destination_branch_id',
+            'user_id',
+            'requested_by_user_id',
+            'status',
+            'reason',
+            'resolved_at',
+        ])->where('id', $transferId)->lockForUpdate()->first();
 
         if (! $transfer) {
             return null;
         }
 
         $transfer->load([
-            'item.manifestation.expression.work',
-            'originBranch',
-            'destinationBranch',
-            'requestedByUser',
+            'item:id,manifestation_id,barcode,shelf_location,status',
+            'item.manifestation:id,expression_id',
+            'item.manifestation.expression:id,work_id',
+            'item.manifestation.expression.work:id,title',
+            'originBranch:id,name',
+            'destinationBranch:id,name',
+            'requestedByUser:id,name',
         ]);
 
         return $this->mapTransfer($transfer);
@@ -172,8 +213,13 @@ class EloquentTransferRepository implements TransferRepositoryInterface
      */
     private function mapTransfer(Transfer $transfer): array
     {
-        $item = $transfer->item;
-        $work = $item?->manifestation?->expression?->work;
+        $item = $transfer->relationLoaded('item') ? $transfer->item : null;
+        $manifestation = $item && $item->relationLoaded('manifestation') ? $item->manifestation : null;
+        $expression = $manifestation && $manifestation->relationLoaded('expression') ? $manifestation->expression : null;
+        $work = $expression && $expression->relationLoaded('work') ? $expression->work : null;
+        $originBranch = $transfer->relationLoaded('originBranch') ? $transfer->originBranch : null;
+        $destinationBranch = $transfer->relationLoaded('destinationBranch') ? $transfer->destinationBranch : null;
+        $requestedByUser = $transfer->relationLoaded('requestedByUser') ? $transfer->requestedByUser : null;
 
         return [
             'id' => $transfer->id,
@@ -183,16 +229,15 @@ class EloquentTransferRepository implements TransferRepositoryInterface
             'item_status' => $item?->status,
             'work_title' => $work?->title,
             'origin_branch_id' => $transfer->origin_branch_id,
-            'origin_branch_name' => $transfer->originBranch?->name,
+            'origin_branch_name' => $originBranch?->name,
             'destination_branch_id' => $transfer->destination_branch_id,
-            'destination_branch_name' => $transfer->destinationBranch?->name,
+            'destination_branch_name' => $destinationBranch?->name,
             'user_id' => $transfer->user_id,
             'requested_by_user_id' => $transfer->requested_by_user_id,
-            'requested_by_name' => $transfer->requestedByUser?->name,
+            'requested_by_name' => $requestedByUser?->name,
             'status' => $transfer->status,
             'reason' => $transfer->reason,
             'resolved_at' => $transfer->resolved_at?->toIso8601String(),
-            'created_at' => $transfer->created_at?->toIso8601String(),
         ];
     }
 }

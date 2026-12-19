@@ -4,8 +4,9 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
-use App\Domain\Contracts\WorkRepositoryInterface;
 use App\Http\Requests\WorkQueryRequest;
+use App\Http\Resources\WorkDetailResource;
+use App\Http\Resources\WorkSummaryResource;
 use App\Models\Author;
 use App\Models\Branch;
 use App\Models\Language;
@@ -18,24 +19,19 @@ use Illuminate\Support\Facades\Gate;
 
 class WorkController extends Controller
 {
-    public function __construct(
-        private WorkRepositoryInterface $repository
-    ) {}
-
     /**
-     * GET /api/v1/works - List all works with full WEMI structure.
+     * GET /api/v1/works - List lightweight work summaries with SQL-aggregated branch availability.
      */
     public function index(WorkQueryRequest $request): JsonResponse
     {
-        $query = Work::with([
-            'authors',
-            'subjects',
-            'expressions.language',
-            'expressions.manifestations.items.branch',
-        ]);
+        $query = Work::select(['id', 'title', 'dewey', 'nature', 'original_language'])
+            ->with([
+                'authors:id,name',
+                'subjects:id,name',
+            ]);
 
         if ($request->filled('q')) {
-            $term = $request->input('q');
+            $term = (string) $request->input('q');
             $query->where(function ($q) use ($term) {
                 $q->where('title', 'like', "%{$term}%")
                     ->orWhere('abstract', 'like', "%{$term}%")
@@ -45,33 +41,102 @@ class WorkController extends Controller
             });
         }
 
-        if ($request->filled('branch_id')) {
-            $branchId = (int) $request->input('branch_id');
-            $query->whereHas('expressions.manifestations.items', function ($iq) use ($branchId) {
-                $iq->where('current_branch_id', $branchId);
+        if ($request->filled('branch_id') || $request->filled('status')) {
+            $branchId = $request->filled('branch_id') ? (int) $request->input('branch_id') : null;
+            $status = $request->filled('status') ? (string) $request->input('status') : null;
+
+            $query->whereHas('expressions.manifestations.items', function ($iq) use ($branchId, $status) {
+                if ($branchId !== null) {
+                    $iq->where('current_branch_id', $branchId);
+                }
+                if ($status !== null) {
+                    $iq->where('status', $status);
+                }
             });
         }
 
-        $works = $query->get()->map(fn (Work $work) => $this->formatWorkPayload($work));
+        $works = $query->get();
+        $workIds = $works->pluck('id')->all();
+
+        if (! empty($workIds)) {
+            $manifestationCounts = DB::table('manifestations')
+                ->join('expressions', 'expressions.id', '=', 'manifestations.expression_id')
+                ->whereIn('expressions.work_id', $workIds)
+                ->groupBy('expressions.work_id')
+                ->selectRaw('expressions.work_id, COUNT(manifestations.id) as manifestations_count')
+                ->pluck('manifestations_count', 'work_id');
+
+            $itemRows = DB::table('items')
+                ->join('manifestations', 'manifestations.id', '=', 'items.manifestation_id')
+                ->join('expressions', 'expressions.id', '=', 'manifestations.expression_id')
+                ->leftJoin('branches', 'branches.id', '=', 'items.current_branch_id')
+                ->whereIn('expressions.work_id', $workIds)
+                ->groupBy('expressions.work_id', 'items.current_branch_id', 'branches.name', 'items.status')
+                ->selectRaw('expressions.work_id, items.current_branch_id as branch_id, branches.name as branch_name, items.status, COUNT(items.id) as item_count')
+                ->get();
+
+            $statsByWork = [];
+            foreach ($itemRows as $row) {
+                $wid = (int) $row->work_id;
+                $count = (int) $row->item_count;
+
+                if (! isset($statsByWork[$wid])) {
+                    $statsByWork[$wid] = [
+                        'available' => 0,
+                        'total' => 0,
+                        'branches' => [],
+                    ];
+                }
+
+                $statsByWork[$wid]['total'] += $count;
+
+                if ($row->status === 'available') {
+                    $statsByWork[$wid]['available'] += $count;
+                    if ($row->branch_id !== null) {
+                        $bid = (int) $row->branch_id;
+                        if (! isset($statsByWork[$wid]['branches'][$bid])) {
+                            $statsByWork[$wid]['branches'][$bid] = [
+                                'branchId' => $bid,
+                                'branchName' => (string) ($row->branch_name ?? "Sede #{$bid}"),
+                                'availableCount' => 0,
+                            ];
+                        }
+                        $statsByWork[$wid]['branches'][$bid]['availableCount'] += $count;
+                    }
+                }
+            }
+
+            foreach ($works as $work) {
+                $wid = (int) $work->id;
+                $stats = $statsByWork[$wid] ?? ['available' => 0, 'total' => 0, 'branches' => []];
+                $work->setAttribute('available_count', $stats['available']);
+                $work->setAttribute('total_items_count', $stats['total']);
+                $work->setAttribute('manifestations_count', (int) ($manifestationCounts[$wid] ?? 0));
+                $work->setAttribute('branch_availability', array_values($stats['branches']));
+            }
+        }
 
         return response()->json([
             'status' => 'success',
-            'data' => $works,
+            'data' => WorkSummaryResource::collection($works)->resolve($request),
         ]);
     }
 
     /**
-     * GET /api/v1/works/{id} - Get a single work details.
+     * GET /api/v1/works/{id} - Get single work with full WEMI detail structure.
      */
-    public function show(string|int $id): JsonResponse
+    public function show(Request $request, string|int $id): JsonResponse
     {
-        $work = $this->repository->findById($id);
+        $work = $this->loadWorkDetail($id);
 
         if (! $work) {
             return response()->json(['message' => 'Obra no encontrada'], 404);
         }
 
-        return response()->json(['status' => 'success', 'data' => $work]);
+        return response()->json([
+            'status' => 'success',
+            'data' => (new WorkDetailResource($work))->resolve($request),
+        ]);
     }
 
     /**
@@ -105,7 +170,7 @@ class WorkController extends Controller
             ?? $validated['originalLanguage']
             ?? 'Español';
 
-        $fullWork = DB::transaction(function () use ($request, $validated, $originalLanguage) {
+        $workId = DB::transaction(function () use ($request, $validated, $originalLanguage): int {
             $work = Work::create([
                 'title' => $validated['title'],
                 'abstract' => $validated['abstract'] ?? '',
@@ -114,7 +179,6 @@ class WorkController extends Controller
                 'nature' => $validated['nature'] ?? 'Obra Literaria',
             ]);
 
-            // Sync N:M Authors (RF1.2)
             $authorNames = $this->extractAuthorNames($validated);
             if (! empty($authorNames)) {
                 $authorIds = collect($authorNames)->map(function (string $name) {
@@ -123,7 +187,6 @@ class WorkController extends Controller
                 $work->authors()->sync($authorIds);
             }
 
-            // Sync N:M Subjects (RF1.2)
             $subjectNames = $validated['subjects'] ?? ['Catálogo General'];
             if (! empty($subjectNames)) {
                 $subjectIds = collect($subjectNames)->map(function (string $name) {
@@ -132,7 +195,6 @@ class WorkController extends Controller
                 $work->subjects()->sync($subjectIds);
             }
 
-            // Resolve ISO Language record for Expression FK
             $language = Language::where('native_name', $originalLanguage)
                 ->orWhere('name', $originalLanguage)
                 ->orWhere('code', strtolower($originalLanguage))
@@ -153,7 +215,6 @@ class WorkController extends Controller
                 'description' => 'Expresión catalogada vía API',
             ]);
 
-            // Extract nested or top-level manifestation & item fields
             $nestedManif = $request->input('expressions.0.manifestations.0', []);
             $nestedItem = $request->input('expressions.0.manifestations.0.items.0', []);
 
@@ -187,18 +248,15 @@ class WorkController extends Controller
                 'status' => 'available',
             ]);
 
-            return Work::with([
-                'authors',
-                'subjects',
-                'expressions.language',
-                'expressions.manifestations.items.branch',
-            ])->findOrFail($work->id);
+            return (int) $work->id;
         });
+
+        $fullWork = $this->loadWorkDetail($workId);
 
         return response()->json([
             'status' => 'created',
             'message' => 'Obra catalogada exitosamente en la base de datos',
-            'data' => $this->formatWorkPayload($fullWork),
+            'data' => (new WorkDetailResource($fullWork))->resolve($request),
         ], 201);
     }
 
@@ -268,17 +326,12 @@ class WorkController extends Controller
             }
         });
 
-        $updatedWork = Work::with([
-            'authors',
-            'subjects',
-            'expressions.language',
-            'expressions.manifestations.items.branch',
-        ])->findOrFail($id);
+        $updatedWork = $this->loadWorkDetail($id);
 
         return response()->json([
             'status' => 'updated',
             'message' => "Obra ID {$id} actualizada correctamente",
-            'data' => $this->formatWorkPayload($updatedWork),
+            'data' => (new WorkDetailResource($updatedWork))->resolve($request),
         ]);
     }
 
@@ -323,6 +376,21 @@ class WorkController extends Controller
             ->header('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With');
     }
 
+    private function loadWorkDetail(string|int $id): ?Work
+    {
+        return Work::select(['id', 'title', 'abstract', 'dewey', 'nature', 'original_language'])
+            ->with([
+                'authors:id,name',
+                'subjects:id,name',
+                'expressions:id,work_id,language_id,type,revision_year,description',
+                'expressions.language:id,code,name,native_name',
+                'expressions.manifestations:id,expression_id,isbn,publisher,publication_year,format',
+                'expressions.manifestations.items:id,manifestation_id,home_branch_id,current_branch_id,barcode,shelf_location,status',
+                'expressions.manifestations.items.currentBranch:id,name',
+            ])
+            ->find($id);
+    }
+
     /**
      * Extract normalized list of author names from validated request data.
      *
@@ -340,33 +408,5 @@ class WorkController extends Controller
         }
 
         return [];
-    }
-
-    /**
-     * Enrich Work model serialization with computed author string and available stock counts.
-     *
-     * @return array<string, mixed>
-     */
-    private function formatWorkPayload(Work $work): array
-    {
-        $payload = $work->toArray();
-
-        $authorString = $work->authors->pluck('name')->join(', ');
-        $payload['author'] = $authorString !== '' ? $authorString : 'Autor Intelectual';
-
-        $availableCount = 0;
-        foreach ($work->expressions as $expression) {
-            foreach ($expression->manifestations as $manifestation) {
-                foreach ($manifestation->items as $item) {
-                    if ($item->status === 'available') {
-                        $availableCount++;
-                    }
-                }
-            }
-        }
-
-        $payload['availableCount'] = $availableCount;
-
-        return $payload;
     }
 }

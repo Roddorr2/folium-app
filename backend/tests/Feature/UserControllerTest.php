@@ -42,22 +42,30 @@ class UserControllerTest extends TestCase
                     '*' => [
                         'id',
                         'name',
-                        'short_name',
+                        'shortName',
                         'initials',
                         'email',
-                        'role_id',
+                        'dni',
+                        'isSuspended',
                         'role' => [
                             'id',
                             'key',
-                            'name',
-                            'display_name',
-                            'short_label',
-                            'badge_variant',
+                            'displayName',
+                            'shortLabel',
+                            'badgeVariant',
                         ],
                         'branch',
                     ],
                 ],
             ]);
+
+        $firstUser = $response->json('data.0');
+        $this->assertArrayNotHasKey('created_at', $firstUser);
+        $this->assertArrayNotHasKey('role_id', $firstUser);
+        $this->assertArrayNotHasKey('branch_id', $firstUser);
+        $this->assertArrayNotHasKey('suspendedUntil', $firstUser);
+        $this->assertArrayNotHasKey('name', $firstUser['role']);
+        $this->assertArrayNotHasKey('description', $firstUser['role']);
     }
 
     #[Test]
@@ -92,10 +100,10 @@ class UserControllerTest extends TestCase
                     '*' => [
                         'id',
                         'key',
-                        'name',
-                        'display_name',
-                        'short_label',
-                        'badge_variant',
+                        'displayName',
+                        'shortLabel',
+                        'badgeVariant',
+                        'description',
                     ],
                 ],
             ]);
@@ -103,8 +111,9 @@ class UserControllerTest extends TestCase
         $roles = $response->json('data');
         $adminRole = collect($roles)->firstWhere('key', 'admin');
         $this->assertNotNull($adminRole);
-        $this->assertSame('forest', $adminRole['badge_variant']);
-        $this->assertSame('Admin', $adminRole['short_label']);
+        $this->assertArrayNotHasKey('name', $adminRole);
+        $this->assertSame('forest', $adminRole['badgeVariant']);
+        $this->assertSame('Admin', $adminRole['shortLabel']);
     }
 
     #[Test]

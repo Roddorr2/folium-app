@@ -70,7 +70,7 @@
               ILL-#{{ transfer.id }}
             </span>
             <span class="font-mono text-xs font-semibold text-[#1C241E] bg-[#EBE5D8] px-2.5 py-0.5 rounded-md border border-[#E3DAC9]">
-              {{ transfer.barcode || `Ejemplar #${transfer.item_id}` }}
+              {{ transfer.barcode || `Ejemplar #${transfer.itemId}` }}
             </span>
             <span
               class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-semibold border"
@@ -87,15 +87,15 @@
           </div>
 
           <h4 class="font-serif font-bold text-sm sm:text-base text-[#1C241E] truncate">
-            {{ transfer.work_title || `Ejemplar #${transfer.item_id}` }}
+            {{ transfer.workTitle || `Ejemplar #${transfer.itemId}` }}
           </h4>
 
           <div class="flex flex-wrap items-center gap-2 text-xs text-[#4A584E]">
-            <span class="font-semibold text-[#1C241E]">{{ transfer.origin_branch_name || `Sede #${transfer.origin_branch_id}` }}</span>
+            <span class="font-semibold text-[#1C241E]">{{ transfer.originBranch?.name || `Sede #${transfer.originBranch?.id}` }}</span>
             <ArrowRight class="w-3.5 h-3.5 text-[#9E4E36] shrink-0" />
-            <span class="font-semibold text-[#2D5A3F]">{{ transfer.destination_branch_name || `Sede #${transfer.destination_branch_id}` }}</span>
-            <span v-if="transfer.shelf_location" class="text-[11px] font-mono text-[#6E7B72]">
-              · Estante: {{ transfer.shelf_location }}
+            <span class="font-semibold text-[#2D5A3F]">{{ transfer.destinationBranch?.name || `Sede #${transfer.destinationBranch?.id}` }}</span>
+            <span v-if="transfer.shelfLocation" class="text-[11px] font-mono text-[#6E7B72]">
+              · Estante: {{ transfer.shelfLocation }}
             </span>
           </div>
         </div>
@@ -127,7 +127,7 @@
           v-else-if="transfer.status === 'in_transit'"
           class="text-[11px] text-[#6E7B72] italic shrink-0"
         >
-          Esperando recepción en {{ transfer.destination_branch_name || `Sede #${transfer.destination_branch_id}` }}
+          Esperando recepción en {{ transfer.destinationBranch?.name || `Sede #${transfer.destinationBranch?.id}` }}
         </div>
       </div>
     </div>
@@ -189,7 +189,7 @@ const canConfirmReceipt = (transfer) => {
     return true;
   }
   if (userRole.value === 'librarian' && userBranchId.value !== null) {
-    return Number(userBranchId.value) === Number(transfer.destination_branch_id);
+    return Number(userBranchId.value) === Number(transfer.destinationBranch?.id);
   }
   return false;
 };
@@ -224,7 +224,7 @@ const confirmReceipt = async (transfer) => {
 
     toast.add({
       title: 'Recepción Confirmada',
-      message: `El ejemplar ${transfer.barcode || `#${transfer.item_id}`} ya está disponible en ${transfer.destination_branch_name || 'la sede destino'}.`,
+      message: `El ejemplar ${transfer.barcode || `#${transfer.itemId}`} ya está disponible en ${transfer.destinationBranch?.name || 'la sede destino'}.`,
       type: 'success',
       tag: 'Transferencia'
     });

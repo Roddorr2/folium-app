@@ -5,32 +5,30 @@ export type BadgeVariant = 'forest' | 'emerald' | 'copper' | 'crimson' | 'stone'
 export interface Role {
   id: number;
   key: RoleKey | string;
-  name: RoleKey | string;
-  display_name: string;
-  short_label: string;
-  badge_variant: BadgeVariant;
+  displayName: string;
+  shortLabel: string;
+  badgeVariant: BadgeVariant;
   description?: string | null;
 }
 
 export interface BranchSummary {
   id: number;
   name: string;
-  city?: string;
-  address?: string;
+  city?: string | null;
+  address?: string | null;
 }
 
 export interface User {
   id: number;
   name: string;
-  short_name: string;
+  shortName: string;
   initials: string;
   email: string;
   dni?: string | null;
-  role_id?: number;
+  isSuspended?: boolean;
+  suspendedUntil?: string | null;
   role: Role;
-  branch_id?: number | null;
   branch?: BranchSummary | null;
-  created_at?: string;
 }
 
 export interface AuthSession {

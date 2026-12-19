@@ -24,11 +24,11 @@ class WorkControllerTest extends TestCase
     }
 
     #[Test]
-    public function public_opac_can_list_works_with_wemi_hierarchy_and_available_counts(): void
+    public function public_opac_lists_lightweight_work_summaries_and_serves_full_wemi_on_detail(): void
     {
-        $response = $this->getJson('/api/v1/works');
+        $listResponse = $this->getJson('/api/v1/works');
 
-        $response->assertStatus(200)
+        $listResponse->assertStatus(200)
             ->assertJsonPath('status', 'success')
             ->assertJsonStructure([
                 'status',
@@ -36,19 +36,72 @@ class WorkControllerTest extends TestCase
                     '*' => [
                         'id',
                         'title',
-                        'author',
-                        'availableCount',
+                        'dewey',
+                        'nature',
+                        'originalLanguage',
                         'authors',
                         'subjects',
-                        'expressions' => [
-                            '*' => [
-                                'id',
-                                'language_id',
-                                'manifestations' => [
-                                    '*' => [
-                                        'id',
-                                        'format',
-                                        'items',
+                        'availableCount',
+                        'totalItemsCount',
+                        'manifestationsCount',
+                        'branchAvailability',
+                    ],
+                ],
+            ]);
+
+        $firstWork = collect($listResponse->json('data'))->firstWhere('id', 101);
+        $this->assertNotNull($firstWork);
+        $this->assertGreaterThan(0, $firstWork['availableCount']);
+        $this->assertIsString($firstWork['authors'][0]);
+        $this->assertIsString($firstWork['subjects'][0]);
+
+        // List endpoint must NOT leak heavy detail fields, raw Eloquent metadata, or mixed casing
+        $this->assertArrayNotHasKey('abstract', $firstWork);
+        $this->assertArrayNotHasKey('expressions', $firstWork);
+        $this->assertArrayNotHasKey('author', $firstWork);
+        $this->assertArrayNotHasKey('original_language', $firstWork);
+        $this->assertArrayNotHasKey('created_at', $firstWork);
+        $this->assertArrayNotHasKey('updated_at', $firstWork);
+
+        // Detail endpoint serves full WEMI hierarchy without timestamps, pivots, or redundant FKs
+        $detailResponse = $this->getJson('/api/v1/works/101');
+        $detailResponse->assertStatus(200)
+            ->assertJsonPath('status', 'success')
+            ->assertJsonStructure([
+                'status',
+                'data' => [
+                    'id',
+                    'title',
+                    'abstract',
+                    'dewey',
+                    'nature',
+                    'originalLanguage',
+                    'availableCount',
+                    'authors' => ['*' => ['id', 'name']],
+                    'subjects' => ['*' => ['id', 'name']],
+                    'expressions' => [
+                        '*' => [
+                            'id',
+                            'type',
+                            'revisionYear',
+                            'description',
+                            'language' => ['id', 'code', 'name', 'nativeName'],
+                            'manifestations' => [
+                                '*' => [
+                                    'id',
+                                    'isbn',
+                                    'publisher',
+                                    'publicationYear',
+                                    'format',
+                                    'items' => [
+                                        '*' => [
+                                            'id',
+                                            'barcode',
+                                            'shelfLocation',
+                                            'status',
+                                            'homeBranchId',
+                                            'currentBranch' => ['id', 'name'],
+                                        ],
                                     ],
                                 ],
                             ],
@@ -57,9 +110,21 @@ class WorkControllerTest extends TestCase
                 ],
             ]);
 
-        $firstWork = collect($response->json('data'))->firstWhere('id', 101);
-        $this->assertNotNull($firstWork);
-        $this->assertGreaterThan(0, $firstWork['availableCount']);
+        $detailData = $detailResponse->json('data');
+        $this->assertArrayNotHasKey('created_at', $detailData);
+        $this->assertArrayNotHasKey('pivot', $detailData['authors'][0]);
+        $this->assertArrayNotHasKey('created_at', $detailData['expressions'][0]);
+        $this->assertArrayNotHasKey('work_id', $detailData['expressions'][0]);
+
+        // Languages endpoint also uses LanguageSummaryResource in camelCase
+        $langResponse = $this->getJson('/api/v1/languages');
+        $langResponse->assertStatus(200)
+            ->assertJsonStructure([
+                'status',
+                'data' => ['*' => ['id', 'code', 'name', 'nativeName', 'script']],
+            ]);
+        $this->assertArrayNotHasKey('created_at', $langResponse->json('data.0'));
+        $this->assertArrayNotHasKey('is_active', $langResponse->json('data.0'));
     }
 
     #[Test]
@@ -89,7 +154,7 @@ class WorkControllerTest extends TestCase
         $response->assertStatus(201)
             ->assertJsonPath('status', 'created')
             ->assertJsonPath('data.title', 'Comentarios Reales de los Incas')
-            ->assertJsonPath('data.author', 'Inca Garcilaso de la Vega')
+            ->assertJsonPath('data.authors.0.name', 'Inca Garcilaso de la Vega')
             ->assertJsonPath('data.availableCount', 1);
 
         $this->assertDatabaseHas('works', [

@@ -153,37 +153,6 @@ const availableSubjects = [
   'Ensayos e Iconografía'
 ];
 
-const getWorkItems = (work) => {
-  const items = [];
-  work.expressions?.forEach(expr => {
-    expr.manifestations?.forEach(manif => {
-      manif.items?.forEach(item => items.push(item));
-    });
-  });
-  return items;
-};
-
-const getItemBranchId = (item) => {
-  return Number(item?.branch_id ?? item?.current_branch_id ?? item?.branchId ?? item?.home_branch_id ?? 1);
-};
-
-const matchesStatusFilter = (itemStatus, selectedStatus) => {
-  const s = String(itemStatus || '').toLowerCase();
-  if (selectedStatus === 'Disponible') {
-    return s === 'available' || s === 'disponible';
-  }
-  if (selectedStatus === 'En Tránsito (ILL)') {
-    return s === 'in_transit' || s.includes('tránsito') || s.includes('transit');
-  }
-  if (selectedStatus === 'Prestado') {
-    return s === 'loaned' || s === 'borrowed' || s === 'prestado';
-  }
-  if (selectedStatus === 'Reservado') {
-    return s === 'reserved' || s === 'reservado';
-  }
-  return true;
-};
-
 const filteredWorks = computed(() => {
   const q = props.searchQuery.trim().toLowerCase();
   const branchFilter = props.selectedBranch;
@@ -191,14 +160,13 @@ const filteredWorks = computed(() => {
   const subjectFilters = props.activeSubjects;
 
   return props.works.filter(work => {
-    // 1. Text search (title, author, dewey, abstract, subjects)
+    // 1. Text search (title, author, dewey, subjects)
     if (q) {
       const titleMatch = String(work.title || '').toLowerCase().includes(q);
       const authorMatch = String(work.author || '').toLowerCase().includes(q);
       const deweyMatch = String(work.dewey || '').toLowerCase().includes(q);
-      const abstractMatch = String(work.abstract || '').toLowerCase().includes(q);
       const subjectMatch = (work.subjects || []).some(sub => String(sub).toLowerCase().includes(q));
-      if (!titleMatch && !authorMatch && !deweyMatch && !abstractMatch && !subjectMatch) {
+      if (!titleMatch && !authorMatch && !deweyMatch && !subjectMatch) {
         return false;
       }
     }
@@ -212,15 +180,17 @@ const filteredWorks = computed(() => {
       if (!hasSubject) return false;
     }
 
-    // 3. Branch & Status filters over physical items
-    if (branchFilter !== 'all' || statusFilter !== 'all') {
-      const items = getWorkItems(work);
-      const matchingItems = items.filter(item => {
-        const branchOk = branchFilter === 'all' || getItemBranchId(item) === Number(branchFilter);
-        const statusOk = statusFilter === 'all' || matchesStatusFilter(item.status, statusFilter);
-        return branchOk && statusOk;
-      });
-      if (matchingItems.length === 0) return false;
+    // 3. Branch availability filter over pre-aggregated branchAvailability
+    if (branchFilter !== 'all') {
+      const hasAtBranch = (work.branchAvailability || []).some(
+        b => Number(b.branchId) === Number(branchFilter) && Number(b.availableCount) > 0
+      );
+      if (!hasAtBranch) return false;
+    }
+
+    // 4. Status filter (Disponible works client-side from availableCount; other statuses also supported via server query)
+    if (statusFilter === 'Disponible') {
+      if (Number(work.availableCount || 0) <= 0) return false;
     }
 
     return true;
@@ -232,14 +202,10 @@ const hasActiveFilters = computed(() => {
 });
 
 const totalManifestationsCount = computed(() => {
-  let count = 0;
-  props.works.forEach(w => w.expressions?.forEach(e => count += e.manifestations?.length || 0));
-  return count;
+  return props.works.reduce((sum, w) => sum + Number(w.manifestationsCount || 0), 0);
 });
 
 const totalItemsCount = computed(() => {
-  let count = 0;
-  props.works.forEach(w => w.expressions?.forEach(e => e.manifestations?.forEach(m => count += m.items?.length || 0)));
-  return count;
+  return props.works.reduce((sum, w) => sum + Number(w.totalItemsCount || 0), 0);
 });
 </script>

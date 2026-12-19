@@ -1,7 +1,11 @@
 <?php
 
+declare(strict_types=1);
+
 namespace App\Http\Controllers;
 
+use App\Http\Resources\BranchDetailResource;
+use App\Http\Resources\BranchSummaryResource;
 use App\Models\Branch;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -10,24 +14,34 @@ use Illuminate\Support\Facades\Gate;
 class BranchController extends Controller
 {
     /**
-     * GET /api/v1/branches - List all library branches with items count.
+     * GET /api/v1/branches - List all library branches with item counts (never exposes user PII).
      */
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
-        $branches = Branch::withCount('items')->with('users')->get();
+        $branches = Branch::select(['id', 'name', 'city', 'address', 'phone'])
+            ->withCount('items')
+            ->get();
 
         return response()->json([
             'status' => 'success',
-            'data' => $branches,
+            'data' => BranchSummaryResource::collection($branches)->resolve($request),
         ]);
     }
 
     /**
-     * GET /api/v1/branches/{id} - Get single branch details with physical inventory items.
+     * GET /api/v1/branches/{id} - Get single branch details with physical inventory summaries (never exposes user PII).
      */
-    public function show(string|int $id): JsonResponse
+    public function show(Request $request, string|int $id): JsonResponse
     {
-        $branch = Branch::with(['items.manifestation.expression.work', 'users'])->find($id);
+        $branch = Branch::select(['id', 'name', 'city', 'address', 'phone'])
+            ->withCount('items')
+            ->with([
+                'items:id,manifestation_id,current_branch_id,barcode,shelf_location,status',
+                'items.manifestation:id,expression_id,format',
+                'items.manifestation.expression:id,work_id',
+                'items.manifestation.expression.work:id,title',
+            ])
+            ->find($id);
 
         if (! $branch) {
             return response()->json([
@@ -38,7 +52,7 @@ class BranchController extends Controller
 
         return response()->json([
             'status' => 'success',
-            'data' => $branch,
+            'data' => (new BranchDetailResource($branch))->resolve($request),
         ]);
     }
 
@@ -57,11 +71,12 @@ class BranchController extends Controller
         ]);
 
         $branch = Branch::create($validated);
+        $branch->setAttribute('items_count', 0);
 
         return response()->json([
             'status' => 'created',
             'message' => 'Sede bibliotecaria registrada exitosamente',
-            'data' => $branch,
+            'data' => (new BranchSummaryResource($branch))->resolve($request),
         ], 201);
     }
 
@@ -70,7 +85,9 @@ class BranchController extends Controller
      */
     public function update(Request $request, string|int $id): JsonResponse
     {
-        $branch = Branch::find($id);
+        $branch = Branch::select(['id', 'name', 'city', 'address', 'phone'])
+            ->withCount('items')
+            ->find($id);
 
         if (! $branch) {
             return response()->json([
@@ -93,7 +110,7 @@ class BranchController extends Controller
         return response()->json([
             'status' => 'updated',
             'message' => "Sede ID {$id} actualizada correctamente",
-            'data' => $branch,
+            'data' => (new BranchSummaryResource($branch))->resolve($request),
         ]);
     }
 

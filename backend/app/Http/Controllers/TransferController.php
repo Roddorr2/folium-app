@@ -9,7 +9,8 @@ use App\Domain\Exceptions\TransferNotFoundException;
 use App\Domain\Services\TransferService;
 use App\Http\Requests\InitiateTransferRequest;
 use App\Http\Requests\ReceiveTransferRequest;
-use App\Http\Resources\TransferResource;
+use App\Http\Resources\TransferDetailResource;
+use App\Http\Resources\TransferSummaryResource;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
@@ -46,7 +47,7 @@ class TransferController extends Controller
 
         return response()->json([
             'status' => 'success',
-            'data' => TransferResource::collection($transfers)->resolve($request),
+            'data' => TransferSummaryResource::collection($transfers)->resolve($request),
         ]);
     }
 
@@ -84,7 +85,7 @@ class TransferController extends Controller
         return response()->json([
             'status' => 'created',
             'message' => $transfer['detail'] ?? 'Transferencia registrada exitosamente.',
-            'data' => (new TransferResource($transfer))->resolve($request),
+            'data' => (new TransferDetailResource($transfer))->resolve($request),
         ], 201);
     }
 
@@ -117,7 +118,7 @@ class TransferController extends Controller
         return response()->json([
             'status' => 'completed',
             'message' => $result['message'] ?? 'Recepción de transferencia confirmada exitosamente.',
-            'data' => (new TransferResource($result))->resolve($request),
+            'data' => (new TransferDetailResource($result))->resolve($request),
         ], 200);
     }
 }
