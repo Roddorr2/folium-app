@@ -178,16 +178,33 @@ class EloquentCirculationRepository implements CirculationRepositoryInterface
             'updated_at' => $now,
         ]);
 
+        $branchNames = DB::table('branches')
+            ->whereIn('id', [(int) $transferData['origin_branch_id'], (int) $transferData['destination_branch_id']])
+            ->pluck('name', 'id');
+
+        $itemMeta = DB::table('items')
+            ->leftJoin('manifestations', 'manifestations.id', '=', 'items.manifestation_id')
+            ->leftJoin('expressions', 'expressions.id', '=', 'manifestations.expression_id')
+            ->leftJoin('works', 'works.id', '=', 'expressions.work_id')
+            ->where('items.id', (int) $transferData['item_id'])
+            ->select(['items.barcode', 'items.shelf_location', 'works.title as work_title'])
+            ->first();
+
         return [
             'id' => $id,
             'item_id' => (int) $transferData['item_id'],
+            'barcode' => $itemMeta?->barcode,
+            'shelf_location' => $itemMeta?->shelf_location,
+            'work_title' => $itemMeta?->work_title,
             'origin_branch_id' => (int) $transferData['origin_branch_id'],
+            'origin_branch_name' => $branchNames[(int) $transferData['origin_branch_id']] ?? null,
             'destination_branch_id' => (int) $transferData['destination_branch_id'],
+            'destination_branch_name' => $branchNames[(int) $transferData['destination_branch_id']] ?? null,
             'user_id' => isset($transferData['user_id']) ? (int) $transferData['user_id'] : null,
             'requested_by_user_id' => isset($transferData['requested_by_user_id']) ? (int) $transferData['requested_by_user_id'] : null,
             'status' => $transferData['status'] ?? 'in_transit',
             'reason' => $transferData['reason'] ?? 'repatriation',
-            'created_at' => $now->toIso8601String(),
+            'resolved_at' => null,
         ];
     }
 

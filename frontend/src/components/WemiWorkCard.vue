@@ -32,11 +32,6 @@
       </p>
     </div>
 
-    <!-- Synopsis -->
-    <p class="text-sm text-[#3C4A40] line-clamp-3 leading-relaxed font-sans font-normal">
-      {{ work.abstract }}
-    </p>
-
     <!-- Subject Tags (Acento Terracota / Cuero Envejecido Visible) -->
     <div v-if="work.subjects && work.subjects.length > 0" class="flex flex-wrap gap-1.5 pt-1">
       <span 
@@ -163,47 +158,27 @@ const toggleNotify = () => {
   });
 };
 
-// Flatten all items across expressions and manifestations
-const allItems = computed(() => {
-  const items = [];
-  props.work.expressions?.forEach(expr => {
-    expr.manifestations?.forEach(manif => {
-      manif.items?.forEach(item => {
-        items.push(item);
-      });
-    });
-  });
-  return items;
-});
-
-const isItemAvailable = (item) => {
-  const s = String(item?.status || '').toLowerCase();
-  return s === 'available' || s === 'disponible';
-};
-
-const getItemBranchId = (item) => {
-  return Number(item?.branch_id ?? item?.current_branch_id ?? item?.branchId ?? item?.home_branch_id ?? 1);
-};
-
-// Calculate total available physical copies
+// Calculate total available physical copies directly from WorkSummaryResource
 const availableTotal = computed(() => {
-  return allItems.value.filter(isItemAvailable).length;
+  if (typeof props.work.availableCount === 'number') {
+    return props.work.availableCount;
+  }
+  return (props.work.branchAvailability || []).reduce((sum, b) => sum + Number(b.availableCount || 0), 0);
 });
 
 // Compute only branches that have available physical stock (count > 0)
 const availableBranches = computed(() => {
-  return props.branches
-    .map(branch => {
-      const branchItems = allItems.value.filter(i => getItemBranchId(i) === Number(branch.id));
-      const count = branchItems.filter(isItemAvailable).length;
-      const shortName = branch.name.replace(/^Sede\s+/i, '');
+  const breakdown = Array.isArray(props.work.branchAvailability) ? props.work.branchAvailability : [];
+  return breakdown
+    .filter(entry => Number(entry.availableCount || 0) > 0)
+    .map(entry => {
+      const name = String(entry.branchName || `Sede #${entry.branchId}`);
       return {
-        id: branch.id,
-        name: branch.name,
-        shortName,
-        count
+        id: Number(entry.branchId),
+        name,
+        shortName: name.replace(/^Sede\s+/i, ''),
+        count: Number(entry.availableCount)
       };
-    })
-    .filter(b => b.count > 0);
+    });
 });
 </script>

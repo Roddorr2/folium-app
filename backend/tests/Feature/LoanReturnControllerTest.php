@@ -101,15 +101,15 @@ class LoanReturnControllerTest extends TestCase
 
         $returnRes->assertStatus(200)
             ->assertJsonPath('status', 'returned')
-            ->assertJsonPath('data.loan_id', $loanId)
-            ->assertJsonPath('data.item_id', $item->id)
+            ->assertJsonPath('data.loanId', $loanId)
+            ->assertJsonPath('data.itemId', $item->id)
             ->assertJsonPath('data.barcode', 'CAS-N1')
-            ->assertJsonPath('data.item_status', 'available')
-            ->assertJsonPath('data.repatriation_required', false)
-            ->assertJsonPath('data.receiving_branch_id', 1)
-            ->assertJsonPath('data.home_branch_id', 1)
-            ->assertJsonPath('data.overdue_days', 0)
-            ->assertJsonPath('data.suspension_applied', false)
+            ->assertJsonPath('data.itemStatus', 'available')
+            ->assertJsonPath('data.repatriationRequired', false)
+            ->assertJsonPath('data.receivingBranchId', 1)
+            ->assertJsonPath('data.homeBranchId', 1)
+            ->assertJsonPath('data.overdueDays', 0)
+            ->assertJsonPath('data.suspensionApplied', false)
             ->assertJsonPath('data.transfer', null);
 
         $this->assertDatabaseHas('items', [
@@ -148,15 +148,18 @@ class LoanReturnControllerTest extends TestCase
 
         $returnRes->assertStatus(200)
             ->assertJsonPath('status', 'returned')
-            ->assertJsonPath('data.loan_id', $loanId)
-            ->assertJsonPath('data.item_status', 'in_transit')
-            ->assertJsonPath('data.repatriation_required', true)
-            ->assertJsonPath('data.receiving_branch_id', 3)
-            ->assertJsonPath('data.home_branch_id', 1)
-            ->assertJsonPath('data.transfer.origin_branch_id', 3)
-            ->assertJsonPath('data.transfer.destination_branch_id', 1)
+            ->assertJsonPath('data.loanId', $loanId)
+            ->assertJsonPath('data.itemStatus', 'in_transit')
+            ->assertJsonPath('data.repatriationRequired', true)
+            ->assertJsonPath('data.receivingBranchId', 3)
+            ->assertJsonPath('data.homeBranchId', 1)
+            ->assertJsonPath('data.transfer.originBranch.id', 3)
+            ->assertJsonPath('data.transfer.destinationBranch.id', 1)
             ->assertJsonPath('data.transfer.status', 'in_transit')
             ->assertJsonPath('data.transfer.reason', 'repatriation');
+
+        $this->assertArrayNotHasKey('created_at', $returnRes->json('data.transfer'));
+        $this->assertArrayNotHasKey('user_id', $returnRes->json('data'));
 
         // Loan is closed with return_branch_id = 3
         $closedLoan = Loan::findOrFail($loanId);
@@ -205,8 +208,8 @@ class LoanReturnControllerTest extends TestCase
         ]);
 
         $returnRes->assertStatus(200)
-            ->assertJsonPath('data.overdue_days', 5)
-            ->assertJsonPath('data.suspension_applied', true);
+            ->assertJsonPath('data.overdueDays', 5)
+            ->assertJsonPath('data.suspensionApplied', true);
 
         $reader->refresh();
         $this->assertNotNull($reader->suspended_until);
@@ -264,9 +267,9 @@ class LoanReturnControllerTest extends TestCase
             'barcode' => 'CAS-N1',
             'receiving_branch_id' => 3,
         ])->assertStatus(200)
-            ->assertJsonPath('data.repatriation_required', true)
-            ->assertJsonPath('data.item_status', 'in_transit')
-            ->assertJsonPath('data.receiving_branch_id', 3);
+            ->assertJsonPath('data.repatriationRequired', true)
+            ->assertJsonPath('data.itemStatus', 'in_transit')
+            ->assertJsonPath('data.receivingBranchId', 3);
 
         $this->assertDatabaseHas('items', ['id' => $item->id, 'status' => 'in_transit']);
     }

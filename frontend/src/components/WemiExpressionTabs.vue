@@ -71,7 +71,7 @@ const activeExpression = computed(() => {
 const getExpressionLanguage = (expr: any): string | null => {
   if (!expr?.language) return null;
   if (typeof expr.language === 'object') {
-    return expr.language.native_name || expr.language.name || expr.language.code || null;
+    return expr.language.nativeName || expr.language.name || expr.language.code || null;
   }
   return String(expr.language);
 };

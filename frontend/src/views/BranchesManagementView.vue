@@ -80,7 +80,7 @@
               <td class="p-4 whitespace-nowrap">
                 <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[#E9F2EB] text-[#2D5A3F] border border-[#2D5A3F]/20 whitespace-nowrap shadow-xs">
                   <span class="w-1.5 h-1.5 rounded-full bg-[#2D5A3F] shrink-0"></span>
-                  <span>{{ branch.items_count ?? branch.itemsCount ?? 0 }} ejemplares</span>
+                  <span>{{ branch.itemsCount ?? 0 }} ejemplares</span>
                 </div>
               </td>
               <td class="p-4 text-center whitespace-nowrap">
@@ -167,7 +167,7 @@
           <div class="flex items-center justify-between text-xs pt-2 border-t border-[#E3DAC9]">
             <span class="text-[#6E7B72] font-medium">Ejemplares custodiados:</span>
             <span class="font-bold text-[#2D5A3F] bg-[#EBE5D8] px-2.5 py-1 rounded-lg">
-              {{ branch.items_count ?? branch.itemsCount ?? 0 }} vols.
+              {{ branch.itemsCount ?? 0 }} vols.
             </span>
           </div>
 

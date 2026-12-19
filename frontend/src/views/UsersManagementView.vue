@@ -92,13 +92,13 @@
               </td>
               <td class="p-4 font-mono text-[#2D5A3F] text-xs">{{ user.email }}</td>
               <td class="p-4">
-                <span :class="getBadgeClassByVariant(user.role?.badge_variant)" class="px-3 py-1 rounded-full text-[11px] font-semibold">
-                  {{ user.role?.display_name || user.role?.name || 'Lector' }}
+                <span :class="getBadgeClassByVariant(user.role?.badgeVariant)" class="px-3 py-1 rounded-full text-[11px] font-semibold">
+                  {{ user.role?.displayName || user.role?.key || 'Lector' }}
                 </span>
               </td>
               <td class="p-4 text-[#4A584E]">
                 <span v-if="user.branch" class="font-medium text-[#1C241E] block">{{ user.branch.name }}</span>
-                <span v-else-if="user.role?.key === 'librarian' || user.role?.name === 'librarian'" class="text-[#8C433E] font-bold text-[11px]">Sede Requerida</span>
+                <span v-else-if="user.role?.key === 'librarian'" class="text-[#8C433E] font-bold text-[11px]">Sede Requerida</span>
                 <span v-else class="text-[#7D8D81] italic">Nivel Central / Red</span>
               </td>
               <td class="p-4 text-right space-x-2">
@@ -197,8 +197,8 @@
               </div>
             </div>
 
-            <span :class="getBadgeClassByVariant(user.role?.badge_variant)" class="px-2 sm:px-2.5 py-0.5 rounded-full text-[10px] font-semibold shrink-0 whitespace-nowrap self-start mt-0.5">
-              {{ user.role?.display_name || user.role?.name || 'Lector' }}
+            <span :class="getBadgeClassByVariant(user.role?.badgeVariant)" class="px-2 sm:px-2.5 py-0.5 rounded-full text-[10px] font-semibold shrink-0 whitespace-nowrap self-start mt-0.5">
+              {{ user.role?.displayName || user.role?.key || 'Lector' }}
             </span>
           </div>
 
@@ -342,7 +342,7 @@
                   ]"
                 >
                   <option v-for="role in roles" :key="role.id" :value="role.id">
-                    {{ role.display_name || role.name }}
+                    {{ role.displayName || role.key }}
                   </option>
                 </select>
                 <p v-if="isEditingSelf" class="text-[11px] text-[#8C6D3F] font-medium mt-1">
@@ -460,7 +460,7 @@ const form = ref({
 
 const isSelectedRoleLibrarian = computed(() => {
   const selected = roles.value.find(r => r.id === Number(form.value.role_id));
-  return selected?.key === 'librarian' || selected?.name === 'librarian';
+  return selected?.key === 'librarian';
 });
 
 const loadInitialData = async () => {
@@ -502,8 +502,8 @@ const openEditModal = (user) => {
     name: user.name,
     email: user.email,
     password: '',
-    role_id: user.role_id || (user.role?.id) || 3,
-    branch_id: user.branch_id || null,
+    role_id: user.role?.id || 3,
+    branch_id: user.branch?.id || null,
     dni: user.dni || ''
   };
   isModalOpen.value = true;

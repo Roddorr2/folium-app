@@ -127,16 +127,15 @@ const emit = defineEmits<{
   (e: 'reserve-item', item: Item): void;
 }>();
 
-// Resolve branch ID from item properties
+// Resolve branch ID from ItemResource properties
 const getItemBranchId = (item: any): number => {
-  return Number(item.branchId ?? item.branch_id ?? item.current_branch_id ?? item.home_branch_id ?? 1);
+  return Number(item.currentBranch?.id ?? item.homeBranchId ?? item.branchId ?? 1);
 };
 
-// Resolve branch name from props.branches if missing on item
+// Resolve branch name from ItemResource or props.branches
 const getBranchName = (item: any): string => {
+  if (item.currentBranch?.name) return item.currentBranch.name;
   if (item.branchName) return item.branchName;
-  if (item.branch_name) return item.branch_name;
-  if (item.branch?.name) return item.branch.name;
   const branchId = getItemBranchId(item);
   const branch = props.branches?.find(b => Number(b.id) === branchId);
   return branch ? branch.name : `Sede #${branchId}`;

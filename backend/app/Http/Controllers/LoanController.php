@@ -11,7 +11,7 @@ use App\Domain\Exceptions\LoanReturnConflictException;
 use App\Domain\Services\CirculationService;
 use App\Http\Requests\IssueLoanRequest;
 use App\Http\Requests\ReturnLoanRequest;
-use App\Http\Resources\LoanResource;
+use App\Http\Resources\LoanDetailResource;
 use App\Http\Resources\LoanReturnResource;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Support\Facades\Gate;
@@ -58,7 +58,7 @@ class LoanController extends Controller
         return response()->json([
             'status' => 'created',
             'message' => 'Préstamo registrado exitosamente',
-            'data' => (new LoanResource($loan))->resolve($request),
+            'data' => (new LoanDetailResource($loan))->resolve($request),
         ], 201);
     }
 

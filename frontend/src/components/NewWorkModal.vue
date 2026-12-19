@@ -127,8 +127,8 @@
                   v-model="form.originalLanguage"
                   class="w-full p-3 min-h-[44px] rounded-lg bg-[#FBF9F4] border border-[#E2DCCF] focus:ring-2 focus:ring-[#2D5A3F]/20 focus:border-[#2D5A3F] focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2D5A3F] text-base md:text-xs font-sans font-medium text-[#1C241E] transition-all cursor-pointer"
                 >
-                  <option v-for="lang in availableLanguages" :key="lang.code || lang.native_name" :value="lang.native_name">
-                    {{ lang.native_name }} ({{ lang.name }})
+                  <option v-for="lang in availableLanguages" :key="lang.code || lang.nativeName" :value="lang.nativeName">
+                    {{ lang.nativeName }} ({{ lang.name }})
                   </option>
                 </select>
               </div>

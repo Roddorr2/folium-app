@@ -10,19 +10,17 @@ import type { User } from '../../modules/identity/types/auth.types';
 const librarianUser: User = {
   id: 3,
   name: 'Bibliotecario Sede Lima',
-  short_name: 'Bibliotecario S.',
+  shortName: 'Bibliotecario S.',
   initials: 'BS',
   email: 'librarian.lima@folium.org',
-  role_id: 3,
   role: {
     id: 3,
     key: 'librarian',
-    name: 'librarian',
-    display_name: 'Bibliotecario de Sede',
-    short_label: 'Bibliotecario',
-    badge_variant: 'copper'
+    displayName: 'Bibliotecario de Sede',
+    shortLabel: 'Bibliotecario',
+    badgeVariant: 'copper'
   },
-  branch_id: 1
+  branch: { id: 1, name: 'Sede Lima Central' }
 };
 
 function makeRouter(initialPath = '/circulation') {
@@ -141,17 +139,16 @@ describe('Circulation Loan Checkout Form (RF2.1 / RF7.1)', () => {
       message: 'Préstamo registrado exitosamente',
       data: {
         id: 1,
-        item_id: 3,
+        itemId: 3,
         barcode: 'CAS-N1',
-        user_id: 6,
         borrower: {
           id: 6,
           name: 'Investigador Botánico Lector',
           email: 'reader@folium.org',
           dni: '00600700'
         },
-        due_date: '2026-12-19',
-        item_status: 'loaned'
+        dueDate: '2026-12-19',
+        itemStatus: 'loaned'
       }
     });
 
@@ -185,13 +182,13 @@ describe('Circulation Loan Checkout Form (RF2.1 / RF7.1)', () => {
       status: 'returned',
       message: 'Devolución registrada.',
       data: {
-        loan_id: 1,
-        item_id: 3,
+        loanId: 1,
+        itemId: 3,
         barcode: 'CAS-N1',
-        item_status: 'in_transit',
-        repatriation_required: true,
-        overdue_days: 0,
-        suspension_applied: false
+        itemStatus: 'in_transit',
+        repatriationRequired: true,
+        overdueDays: 0,
+        suspensionApplied: false
       }
     });
 

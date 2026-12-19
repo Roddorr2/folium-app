@@ -26,13 +26,42 @@ class BranchControllerTest extends TestCase
     }
 
     #[Test]
-    public function public_user_can_list_all_branches(): void
+    public function public_user_can_list_all_branches_without_user_pii_or_timestamps(): void
     {
         $response = $this->getJson('/api/v1/branches');
 
         $response->assertStatus(200)
             ->assertJsonPath('status', 'success')
-            ->assertJsonCount(4, 'data');
+            ->assertJsonCount(4, 'data')
+            ->assertJsonStructure([
+                'status',
+                'data' => [
+                    '*' => [
+                        'id',
+                        'name',
+                        'city',
+                        'address',
+                        'phone',
+                        'itemsCount',
+                    ],
+                ],
+            ]);
+
+        $firstBranch = $response->json('data.0');
+        $this->assertArrayNotHasKey('users', $firstBranch);
+        $this->assertArrayNotHasKey('created_at', $firstBranch);
+        $this->assertArrayNotHasKey('updated_at', $firstBranch);
+        $this->assertArrayNotHasKey('items_count', $firstBranch);
+
+        // Detail endpoint also excludes user PII and flattens inventory items
+        $detailRes = $this->getJson("/api/v1/branches/{$firstBranch['id']}");
+        $detailRes->assertStatus(200)
+            ->assertJsonStructure([
+                'status',
+                'data' => ['id', 'name', 'city', 'address', 'phone', 'itemsCount', 'items'],
+            ]);
+        $this->assertArrayNotHasKey('users', $detailRes->json('data'));
+        $this->assertArrayNotHasKey('created_at', $detailRes->json('data'));
     }
 
     #[Test]

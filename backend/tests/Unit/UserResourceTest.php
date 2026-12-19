@@ -4,7 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
-use App\Http\Resources\UserResource;
+use App\Http\Resources\UserDetailResource;
+use App\Http\Resources\UserSummaryResource;
 use App\Models\Branch;
 use App\Models\Role;
 use App\Models\User;
@@ -15,12 +16,13 @@ use Tests\TestCase;
 class UserResourceTest extends TestCase
 {
     #[Test]
-    public function it_serializes_user_with_computed_initials_and_short_name(): void
+    public function it_serializes_user_detail_in_camel_case_without_timestamps_or_redundant_foreign_keys(): void
     {
         $role = new Role;
         $role->id = 1;
         $role->name = 'admin';
         $role->display_name = 'Director General';
+        $role->description = 'Administrador total';
 
         $branch = new Branch;
         $branch->id = 5;
@@ -38,41 +40,44 @@ class UserResourceTest extends TestCase
         $user->setRelation('role', $role);
         $user->setRelation('branch', $branch);
 
-        $resource = new UserResource($user);
-        $serialized = $resource->toArray(Request::create('/api/v1/users'));
+        $serialized = (new UserDetailResource($user))->resolve(Request::create('/api/v1/users'));
 
         $this->assertSame(42, $serialized['id']);
         $this->assertSame('Elena Vasquez Gomez', $serialized['name']);
-        $this->assertSame('Elena V.', $serialized['short_name']);
+        $this->assertSame('Elena V.', $serialized['shortName']);
         $this->assertSame('EV', $serialized['initials']);
         $this->assertSame('elena.vasquez@folium.test', $serialized['email']);
         $this->assertSame('12345678-9', $serialized['dni']);
-        $this->assertSame(1, $serialized['role_id']);
-        $this->assertIsObject($serialized['role']);
-        $this->assertSame('admin', $serialized['role']->resource->name);
-
-        $this->assertIsArray($serialized['branch']);
+        $this->assertFalse($serialized['isSuspended']);
+        $this->assertNull($serialized['suspendedUntil']);
+        $this->assertSame('admin', $serialized['role']['key']);
+        $this->assertSame('Administrador total', $serialized['role']['description']);
         $this->assertSame(5, $serialized['branch']['id']);
         $this->assertSame('Sede Central', $serialized['branch']['name']);
+        $this->assertSame('Santiago', $serialized['branch']['city']);
 
-        // Sensitive fields should never be exposed in API Resource
+        // Sensitive, audit, and redundant fields must never be exposed
         $this->assertArrayNotHasKey('password', $serialized);
         $this->assertArrayNotHasKey('remember_token', $serialized);
+        $this->assertArrayNotHasKey('created_at', $serialized);
+        $this->assertArrayNotHasKey('role_id', $serialized);
+        $this->assertArrayNotHasKey('branch_id', $serialized);
     }
 
     #[Test]
-    public function it_computes_single_name_initials_and_short_name_correctly(): void
+    public function it_omits_unloaded_relations_and_detail_fields_in_user_summary(): void
     {
         $user = new User;
         $user->id = 99;
         $user->name = 'Admin';
         $user->email = 'admin@folium.test';
 
-        $resource = new UserResource($user);
-        $serialized = $resource->toArray(Request::create('/api/v1/users'));
+        $serialized = (new UserSummaryResource($user))->resolve(Request::create('/api/v1/users'));
 
-        $this->assertSame('Admin', $serialized['short_name']);
+        $this->assertSame('Admin', $serialized['shortName']);
         $this->assertSame('A', $serialized['initials']);
-        $this->assertNull($serialized['branch']);
+        $this->assertArrayNotHasKey('role', $serialized);
+        $this->assertArrayNotHasKey('branch', $serialized);
+        $this->assertArrayNotHasKey('suspendedUntil', $serialized);
     }
 }

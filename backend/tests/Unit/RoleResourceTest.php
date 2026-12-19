@@ -4,7 +4,7 @@ declare(strict_types=1);
 
 namespace Tests\Unit;
 
-use App\Http\Resources\RoleResource;
+use App\Http\Resources\RoleSummaryResource;
 use App\Models\Role;
 use Illuminate\Http\Request;
 use PHPUnit\Framework\Attributes\Test;
@@ -13,13 +13,13 @@ use Tests\TestCase;
 class RoleResourceTest extends TestCase
 {
     #[Test]
-    public function it_serializes_role_with_presentation_metadata_and_badge_variants(): void
+    public function it_serializes_role_with_camel_case_presentation_metadata_without_duplicate_name(): void
     {
         $roleCases = [
-            'admin' => ['short_label' => 'Admin', 'badge_variant' => 'forest'],
-            'cataloger' => ['short_label' => 'Catalogador', 'badge_variant' => 'emerald'],
-            'librarian' => ['short_label' => 'Bibliotecario', 'badge_variant' => 'copper'],
-            'network_librarian' => ['short_label' => 'Bib. de Red', 'badge_variant' => 'crimson'],
+            'admin' => ['shortLabel' => 'Admin', 'badgeVariant' => 'forest'],
+            'cataloger' => ['shortLabel' => 'Catalogador', 'badgeVariant' => 'emerald'],
+            'librarian' => ['shortLabel' => 'Bibliotecario', 'badgeVariant' => 'copper'],
+            'network_librarian' => ['shortLabel' => 'Bib. de Red', 'badgeVariant' => 'crimson'],
         ];
 
         foreach ($roleCases as $roleName => $expected) {
@@ -29,15 +29,15 @@ class RoleResourceTest extends TestCase
             $role->display_name = 'Custom '.ucfirst($roleName);
             $role->description = 'Role description';
 
-            $resource = new RoleResource($role);
+            $resource = new RoleSummaryResource($role);
             $serialized = $resource->toArray(Request::create('/api/v1/roles'));
 
             $this->assertSame(10, $serialized['id']);
             $this->assertSame($roleName, $serialized['key']);
-            $this->assertSame($roleName, $serialized['name']);
-            $this->assertSame('Custom '.ucfirst($roleName), $serialized['display_name']);
-            $this->assertSame($expected['short_label'], $serialized['short_label']);
-            $this->assertSame($expected['badge_variant'], $serialized['badge_variant']);
+            $this->assertArrayNotHasKey('name', $serialized);
+            $this->assertSame('Custom '.ucfirst($roleName), $serialized['displayName']);
+            $this->assertSame($expected['shortLabel'], $serialized['shortLabel']);
+            $this->assertSame($expected['badgeVariant'], $serialized['badgeVariant']);
             $this->assertSame('Role description', $serialized['description']);
         }
     }
@@ -45,13 +45,13 @@ class RoleResourceTest extends TestCase
     #[Test]
     public function it_handles_null_resource_gracefully_with_reader_defaults(): void
     {
-        $resource = new RoleResource(null);
+        $resource = new RoleSummaryResource(null);
         $serialized = $resource->toArray(Request::create('/api/v1/roles'));
 
         $this->assertSame(0, $serialized['id']);
         $this->assertSame('reader', $serialized['key']);
-        $this->assertSame('Lector Registrado', $serialized['display_name']);
-        $this->assertSame('Lector', $serialized['short_label']);
-        $this->assertSame('stone', $serialized['badge_variant']);
+        $this->assertSame('Lector Registrado', $serialized['displayName']);
+        $this->assertSame('Lector', $serialized['shortLabel']);
+        $this->assertSame('stone', $serialized['badgeVariant']);
     }
 }

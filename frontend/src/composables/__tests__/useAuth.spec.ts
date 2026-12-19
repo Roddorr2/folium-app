@@ -20,26 +20,23 @@ describe('useAuth Composable', () => {
     expect(userInitials.value).toBe('U');
   });
 
-  it('active session correctly maps UserResource and presentation helpers', () => {
-    const { login, isAuthenticated, userRoleKey, userRoleLabel, userRoleShortLabel, userShortName, userInitials } = useAuth();
+  it('active session correctly maps UserDetailResource camelCase presentation helpers', () => {
+    const { login, isAuthenticated, userRoleKey, userRoleLabel, userRoleShortLabel, userShortName, userInitials, userBranchId } = useAuth();
 
     const mockUser: User = {
       id: 10,
       name: 'Elena Vásquez Gómez',
-      short_name: 'Elena V.',
+      shortName: 'Elena V.',
       initials: 'EV',
       email: 'elena.vasquez@folium.org',
-      role_id: 2,
       role: {
         id: 2,
         key: 'cataloger',
-        name: 'cataloger',
-        display_name: 'Jefe de Catalogación WEMI',
-        short_label: 'Catalogador',
-        badge_variant: 'emerald',
+        displayName: 'Jefe de Catalogación WEMI',
+        shortLabel: 'Catalogador',
+        badgeVariant: 'emerald',
         description: 'Especialista en metadatos'
       },
-      branch_id: 1,
       branch: {
         id: 1,
         name: 'Sede Central',
@@ -56,6 +53,7 @@ describe('useAuth Composable', () => {
     expect(userRoleShortLabel.value).toBe('Catalogador');
     expect(userShortName.value).toBe('Elena V.');
     expect(userInitials.value).toBe('EV');
+    expect(userBranchId.value).toBe(1);
   });
 
   it('canAccess allows admin unrestricted access across all permissions', () => {
@@ -64,15 +62,15 @@ describe('useAuth Composable', () => {
     const adminUser: User = {
       id: 1,
       name: 'Director Admin',
+      shortName: 'Director A.',
+      initials: 'DA',
       email: 'admin@folium.org',
-      role_id: 1,
       role: {
         id: 1,
         key: 'admin',
-        name: 'admin',
-        display_name: 'Administrador General',
-        short_label: 'Admin',
-        badge_variant: 'forest'
+        displayName: 'Administrador General',
+        shortLabel: 'Admin',
+        badgeVariant: 'forest'
       }
     };
 
@@ -89,16 +87,17 @@ describe('useAuth Composable', () => {
     const librarianUser: User = {
       id: 3,
       name: 'Bibliotecario Sede',
+      shortName: 'Bibliotecario S.',
+      initials: 'BS',
       email: 'librarian@folium.org',
-      role_id: 3,
       role: {
         id: 3,
         key: 'librarian',
-        name: 'librarian',
-        display_name: 'Bibliotecario de Sede',
-        short_label: 'Bibliotecario',
-        badge_variant: 'copper'
-      }
+        displayName: 'Bibliotecario de Sede',
+        shortLabel: 'Bibliotecario',
+        badgeVariant: 'copper'
+      },
+      branch: { id: 1, name: 'Sede Lima' }
     };
 
     login(librarianUser);
@@ -114,15 +113,15 @@ describe('useAuth Composable', () => {
     const user: User = {
       id: 5,
       name: 'Test Persist',
+      shortName: 'Test P.',
+      initials: 'TP',
       email: 'persist@folium.test',
-      role_id: 5,
       role: {
         id: 5,
         key: 'reader',
-        name: 'reader',
-        display_name: 'Lector',
-        short_label: 'Lector',
-        badge_variant: 'stone'
+        displayName: 'Lector',
+        shortLabel: 'Lector',
+        badgeVariant: 'stone'
       }
     };
 
