@@ -48,6 +48,21 @@
         <span class="hidden sm:inline">Transferencias ILL</span>
       </button>
 
+      <button 
+        v-if="canAccess(['admin', 'network_librarian', 'librarian'])"
+        type="button"
+        role="tab"
+        :aria-selected="activeModule === 'reservations'"
+        @click="$emit('select-module', 'reservations')"
+        :class="[activeModule === 'reservations' ? 'bg-[#2D5A3F] text-[#F9F6F0] font-bold shadow-xs' : 'bg-[#EBE5D8] text-[#4A584E] hover:text-[#1C241E] hover:bg-[#E3DAC9]']"
+        class="px-3 sm:px-3.5 py-2 sm:py-2.5 min-h-[38px] sm:min-h-[44px] rounded-xl text-xs transition-all flex items-center gap-1.5 shrink-0 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2D5A3F]"
+        aria-label="Módulo de Reservas y Cola"
+      >
+        <Bookmark class="w-4 h-4 shrink-0" />
+        <span class="sm:hidden">Reservas</span>
+        <span class="hidden sm:inline">Reservas</span>
+      </button>
+
       <!-- Admin-Only Infrastructure Tools (v-if="userRole === 'admin'") -->
       <button
         v-if="userRole === 'admin'"
@@ -96,7 +111,7 @@
 </template>
 
 <script setup>
-import { BookOpen, ArrowRightLeft, Truck, Building2, Users } from 'lucide-vue-next';
+import { BookOpen, ArrowRightLeft, Truck, Bookmark, Building2, Users } from 'lucide-vue-next';
 import { useAuth } from '../composables/useAuth';
 
 defineProps({

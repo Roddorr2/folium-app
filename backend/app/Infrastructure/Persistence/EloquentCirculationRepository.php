@@ -7,6 +7,7 @@ namespace App\Infrastructure\Persistence;
 use App\Domain\Contracts\CirculationRepositoryInterface;
 use App\Models\Item;
 use App\Models\Loan;
+use App\Models\Reservation;
 use App\Models\User;
 use DateTimeInterface;
 use Illuminate\Support\Facades\DB;
@@ -237,16 +238,133 @@ class EloquentCirculationRepository implements CirculationRepositoryInterface
             ->where('work_id', $workId)
             ->where('status', 'pending')
             ->orderBy('created_at')
+            ->orderBy('id')
             ->first();
 
         return $reservation ? (array) $reservation : null;
     }
 
+    public function assignItemToNextEligibleReservation(
+        string|int $workId,
+        string|int $itemId,
+        DateTimeInterface $assignedAt,
+        DateTimeInterface $expiresAt
+    ): ?array {
+        if (! Schema::hasTable('reservations')) {
+            return null;
+        }
+
+        $candidates = Reservation::where('work_id', (int) $workId)
+            ->where('status', 'pending')
+            ->orderBy('created_at')
+            ->orderBy('id')
+            ->lockForUpdate()
+            ->with([
+                'user:id,name,email,dni,suspended_until',
+                'work:id,title,dewey',
+                'pickupBranch:id,name',
+            ])
+            ->get();
+
+        foreach ($candidates as $candidate) {
+            if ($candidate->user && $candidate->user->isSuspended()) {
+                continue;
+            }
+
+            $updated = Reservation::where('id', $candidate->id)
+                ->where('status', 'pending')
+                ->update([
+                    'status' => 'ready',
+                    'item_id' => (int) $itemId,
+                    'assigned_at' => $assignedAt->format('Y-m-d H:i:s'),
+                    'expires_at' => $expiresAt->format('Y-m-d H:i:s'),
+                ]);
+
+            if ($updated === 1) {
+                $item = Item::select(['id', 'barcode', 'shelf_location'])->find($itemId);
+
+                return [
+                    'id' => $candidate->id,
+                    'work_id' => $candidate->work_id,
+                    'work_title' => $candidate->work?->title,
+                    'work_dewey' => $candidate->work?->dewey,
+                    'user_id' => $candidate->user_id,
+                    'borrower_name' => $candidate->user?->name,
+                    'borrower_email' => $candidate->user?->email,
+                    'borrower_dni' => $candidate->user?->dni,
+                    'pickup_branch_id' => $candidate->pickup_branch_id,
+                    'pickup_branch_name' => $candidate->pickupBranch?->name,
+                    'item_id' => (int) $itemId,
+                    'item_barcode' => $item?->barcode,
+                    'item_shelf_location' => $item?->shelf_location,
+                    'status' => 'ready',
+                    'queue_position' => null,
+                    'assigned_at' => $assignedAt->format(DateTimeInterface::ATOM),
+                    'expires_at' => $expiresAt->format(DateTimeInterface::ATOM),
+                    'cancelled_at' => null,
+                    'reserved_at' => $candidate->created_at?->toIso8601String(),
+                ];
+            }
+        }
+
+        return null;
+    }
+
+    public function findReadyReservationForItemAndUser(
+        string|int $itemId,
+        string|int $userId,
+        DateTimeInterface $now
+    ): ?array {
+        if (! Schema::hasTable('reservations')) {
+            return null;
+        }
+
+        $reservation = Reservation::where('item_id', (int) $itemId)
+            ->where('user_id', (int) $userId)
+            ->where('status', 'ready')
+            ->where(function ($q) use ($now) {
+                $q->whereNull('expires_at')
+                    ->orWhere('expires_at', '>', $now->format('Y-m-d H:i:s'));
+            })
+            ->lockForUpdate()
+            ->first();
+
+        if (! $reservation) {
+            return null;
+        }
+
+        return [
+            'id' => $reservation->id,
+            'work_id' => $reservation->work_id,
+            'user_id' => $reservation->user_id,
+            'item_id' => $reservation->item_id,
+            'status' => $reservation->status,
+            'expires_at' => $reservation->expires_at?->toIso8601String(),
+        ];
+    }
+
+    public function markReservationFulfilled(string|int $reservationId): bool
+    {
+        if (! Schema::hasTable('reservations')) {
+            return false;
+        }
+
+        return Reservation::where('id', (int) $reservationId)
+            ->where('status', 'ready')
+            ->update(['status' => 'fulfilled']) === 1;
+    }
+
     private function mapItem(Item $item): array
     {
+        $workId = DB::table('manifestations')
+            ->join('expressions', 'expressions.id', '=', 'manifestations.expression_id')
+            ->where('manifestations.id', $item->manifestation_id)
+            ->value('expressions.work_id');
+
         return [
             'id' => $item->id,
             'manifestation_id' => $item->manifestation_id,
+            'work_id' => $workId !== null ? (int) $workId : null,
             'home_branch_id' => $item->home_branch_id,
             'current_branch_id' => $item->current_branch_id,
             'branch_id' => $item->branch_id,

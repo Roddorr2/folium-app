@@ -690,4 +690,26 @@ class InMemoryCirculationRepository implements CirculationRepositoryInterface
     {
         return null;
     }
+
+    public function assignItemToNextEligibleReservation(
+        string|int $workId,
+        string|int $itemId,
+        DateTimeInterface $assignedAt,
+        DateTimeInterface $expiresAt
+    ): ?array {
+        return null;
+    }
+
+    public function findReadyReservationForItemAndUser(
+        string|int $itemId,
+        string|int $userId,
+        DateTimeInterface $now
+    ): ?array {
+        return null;
+    }
+
+    public function markReservationFulfilled(string|int $reservationId): bool
+    {
+        return false;
+    }
 }

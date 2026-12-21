@@ -17,6 +17,7 @@ class LoanReturnResource extends JsonResource
     public function toArray(Request $request): array
     {
         $transfer = data_get($this->resource, 'transfer');
+        $assignedReservation = data_get($this->resource, 'assigned_reservation');
 
         return [
             'loanId' => (int) data_get($this->resource, 'loan_id'),
@@ -38,6 +39,9 @@ class LoanReturnResource extends JsonResource
             'suspendedUntil' => data_get($this->resource, 'suspended_until'),
             'transfer' => is_array($transfer)
                 ? (new TransferSummaryResource($transfer))->resolve($request)
+                : null,
+            'assignedReservation' => is_array($assignedReservation)
+                ? (new ReservationDetailResource($assignedReservation))->resolve($request)
                 : null,
         ];
     }

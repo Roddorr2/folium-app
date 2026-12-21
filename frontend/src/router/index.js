@@ -58,6 +58,16 @@ const routes = [
     }
   },
   {
+    path: '/reservations',
+    name: 'ReservationsQueue',
+    component: StaffPortal,
+    meta: {
+      requiresAuth: true,
+      allowedRoles: ['admin', 'network_librarian', 'librarian'],
+      title: 'Reservas — Folium'
+    }
+  },
+  {
     path: '/admin/branches',
     name: 'BranchesManagement',
     component: BranchesManagementView,

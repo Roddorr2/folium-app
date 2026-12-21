@@ -7,10 +7,14 @@
       :active-portal="activePortal"
       :current-user="currentUser"
       :can-access-staff="canAccessStaff"
+      :notifications="notifications"
+      :unread-notifications-count="unreadNotificationsCount"
       @change-branch="handleChangeBranch"
       @navigate="handleNavigate"
       @open-login="isLoginModalOpen = true"
       @logout="handleLogout"
+      @mark-notification-read="handleMarkNotificationRead"
+      @mark-all-notifications-read="handleMarkAllNotificationsRead"
     />
 
     <!-- Main Container -->
@@ -26,6 +30,7 @@
         :selected-status="selectedStatus"
         :active-subjects="activeSubjects"
         :ill-transfers="illTransfers"
+        :user-reservations="userReservations"
         :is-loading="isLoadingWorks"
         @update:searchQuery="searchQuery = $event"
         @update:selectedBranch="selectedBranch = $event"
@@ -34,7 +39,8 @@
         @clear-filters="clearAllFilters"
         @open-work-detail="openWorkDetail"
         @open-ill-modal="openIllModal"
-        @notify-availability="handleNotifyAvailability"
+        @reserve-work="handleReserveWork"
+        @cancel-reservation="handleCancelReservation"
       />
 
       <!-- Portal 2: Vista de Empleados / Personal (Protegida por Autenticación) -->
@@ -76,6 +82,8 @@
       :current-branch-id="currentBranchId"
       @close="isWorkDetailOpen = false"
       @request-ill="handleOpenIllFromModal"
+      @borrow-item="handleBorrowItemFromModal"
+      @reserve-item="handleReserveFromModal"
     />
 
     <!-- Interlibrary Loan (ILL) Modal -->
@@ -157,7 +165,8 @@ watch([() => route.path, canAccessStaff], ([newPath, hasStaffAccess]) => {
     newPath.startsWith('/circulation') ||
     newPath.startsWith('/admin') ||
     newPath.startsWith('/catalog') ||
-    newPath.startsWith('/transfers')
+    newPath.startsWith('/transfers') ||
+    newPath.startsWith('/reservations')
   ) {
     activePortal.value = hasStaffAccess ? 'staff' : 'forbidden';
   } else {
@@ -172,6 +181,9 @@ const selectedBranch = ref('all');
 const selectedStatus = ref('all');
 const activeSubjects = ref([]);
 const illTransfers = ref([]);
+const userReservations = ref([]);
+const notifications = ref([]);
+const unreadNotificationsCount = ref(0);
 
 // Modals State
 const isLoginModalOpen = ref(false);
@@ -289,6 +301,7 @@ const handleNavigate = (portal) => {
 const handleLoginSuccess = (payload) => {
   const user = payload.user || payload;
   authLogin(user, payload.token || null);
+  loadUserActivity();
 
   if (canAccessStaff.value) {
     activePortal.value = 'staff';
@@ -313,6 +326,9 @@ const handleLoginSuccess = (payload) => {
 
 const handleLogout = () => {
   authLogout();
+  userReservations.value = [];
+  notifications.value = [];
+  unreadNotificationsCount.value = 0;
   activePortal.value = 'reader';
   router.push('/');
   addToast({
@@ -486,25 +502,145 @@ const handleConfirmIllTransfer = async (transferPayload) => {
   }
 };
 
-const handleNotifyAvailability = (payload) => {
-  const work = payload.work || payload;
-  const isSubscribed = payload.subscribed !== undefined ? payload.subscribed : true;
+const loadUserActivity = async () => {
+  if (!currentUser.value) {
+    userReservations.value = [];
+    notifications.value = [];
+    unreadNotificationsCount.value = 0;
+    return;
+  }
 
-  if (isSubscribed) {
+  try {
+    const [resResponse, notifResponse] = await Promise.all([
+      apiService.getReservations({ status: 'active', scope: 'mine' }),
+      apiService.getNotifications()
+    ]);
+
+    userReservations.value = Array.isArray(resResponse?.data) ? resResponse.data : [];
+    notifications.value = Array.isArray(notifResponse?.data) ? notifResponse.data : [];
+    unreadNotificationsCount.value = Number(notifResponse?.unreadCount || 0);
+  } catch {
+    // Preserve UI silently if user session expired
+  }
+};
+
+const handleMarkNotificationRead = async (notificationId) => {
+  try {
+    await apiService.markNotificationRead(notificationId);
+    const target = notifications.value.find(n => n.id === notificationId);
+    if (target && !target.isRead) {
+      target.isRead = true;
+      unreadNotificationsCount.value = Math.max(0, unreadNotificationsCount.value - 1);
+    }
+  } catch {
+    // Ignore transient errors
+  }
+};
+
+const handleMarkAllNotificationsRead = async () => {
+  try {
+    await apiService.markAllNotificationsRead();
+    notifications.value.forEach(n => { n.isRead = true; });
+    unreadNotificationsCount.value = 0;
+  } catch {
+    // Ignore transient errors
+  }
+};
+
+const handleReserveWork = async (work) => {
+  if (!currentUser.value) {
+    isLoginModalOpen.value = true;
     addToast({
-      title: 'Alerta de Disponibilidad Activada',
-      message: `Te notificaremos por correo apenas existan ejemplares disponibles de "${work.title}".`,
-      type: 'success',
-      tag: 'Disponibilidad'
-    });
-  } else {
-    addToast({
-      title: 'Alerta Cancelada',
-      message: `Has cancelado la suscripción de disponibilidad para "${work.title}".`,
+      title: 'Inicio de Sesión Requerido',
+      message: 'Inicia sesión para unirte a la cola FIFO de reservas de esta obra.',
       type: 'info',
-      tag: 'Disponibilidad'
+      tag: 'Reservas'
+    });
+    return;
+  }
+
+  try {
+    const res = await apiService.createReservation({
+      work_id: Number(work.id),
+      pickup_branch_id: Number(currentBranchId.value)
+    });
+
+    const created = res?.data;
+    const position = created?.queuePosition || 1;
+    addToast({
+      title: `Reserva Registrada (Turno #${position})`,
+      message: `Has ingresado a la cola de "${work.title}". Te notificaremos en tu bandeja cuando se devuelva un ejemplar.`,
+      type: 'success',
+      tag: 'Reservas'
+    });
+
+    await loadUserActivity();
+  } catch (err) {
+    const validationError = err?.data?.errors
+      ? Object.values(err.data.errors).flat()[0]
+      : null;
+    addToast({
+      title: 'No se pudo Registrar Reserva',
+      message: err?.data?.message || validationError || err?.message || 'Ocurrió un error al registrar tu reserva.',
+      type: 'error',
+      tag: 'Reservas'
     });
   }
+};
+
+const handleCancelReservation = async (reservation) => {
+  if (!reservation?.id) return;
+  try {
+    await apiService.cancelReservation(reservation.id);
+    addToast({
+      title: 'Reserva Cancelada',
+      message: `Has cancelado tu reserva de "${reservation.work?.title || `Obra #${reservation.work?.id}`}".`,
+      type: 'info',
+      tag: 'Reservas'
+    });
+    await Promise.all([loadUserActivity(), loadWorksFromApi()]);
+  } catch (err) {
+    addToast({
+      title: 'Error al Cancelar',
+      message: err?.data?.message || err?.message || 'No fue posible cancelar la reserva.',
+      type: 'error',
+      tag: 'Reservas'
+    });
+  }
+};
+
+const handleReserveFromModal = async (payload) => {
+  const work = payload?.work || selectedWork.value;
+  if (!work?.id) return;
+  await handleReserveWork(work);
+};
+
+const handleBorrowItemFromModal = (payload) => {
+  const item = payload?.item || payload;
+  const barcode = item?.barcode;
+  if (canAccess(['admin', 'librarian', 'network_librarian'])) {
+    isWorkDetailOpen.value = false;
+    activePortal.value = 'staff';
+    router.push('/circulation');
+    addToast({
+      title: 'Ejemplar Listo para Préstamo',
+      message: barcode
+        ? `Escanea o ingresa el código ${barcode} en el mostrador de Circulación.`
+        : 'Dirígete al mostrador de Circulación para registrar el préstamo.',
+      type: 'info',
+      tag: 'Circulación'
+    });
+    return;
+  }
+
+  addToast({
+    title: 'Disponible en Mostrador',
+    message: barcode
+      ? `Presenta el código ${barcode} junto con tu DNI en el mostrador de tu sede para retirar el ejemplar.`
+      : 'Acércate al mostrador de tu sede con tu DNI para retirar el ejemplar.',
+    type: 'info',
+    tag: 'Préstamo Local'
+  });
 };
 
 const isLoadingWorks = ref(true);
@@ -716,6 +852,14 @@ const handleProcessReturn = async ({ barcode, onSuccess, onDone }) => {
         type: 'ill',
         tag: 'Repatriación'
       });
+    } else if (data.assignedReservation) {
+      const holderName = data.assignedReservation.borrower?.name || 'lector en espera';
+      addToast({
+        title: 'Retener en Mostrador (Reserva)',
+        message: `El ejemplar ${barcode} fue asignado automáticamente a ${holderName} (notificación enviada).${suspensionNote}`,
+        type: 'ill',
+        tag: 'Reserva Asignada'
+      });
     } else {
       addToast({
         title: 'Devolución Confirmada',
@@ -726,7 +870,7 @@ const handleProcessReturn = async ({ barcode, onSuccess, onDone }) => {
     }
 
     onSuccess?.();
-    await loadWorksFromApi();
+    await Promise.all([loadWorksFromApi(), loadUserActivity()]);
   } catch (err) {
     const validationErrors = err?.data?.errors
       ? Object.values(err.data.errors).flat()[0]
@@ -744,5 +888,6 @@ const handleProcessReturn = async ({ barcode, onSuccess, onDone }) => {
 
 onMounted(() => {
   loadWorksFromApi();
+  loadUserActivity();
 });
 </script>

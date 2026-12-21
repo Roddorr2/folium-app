@@ -49,6 +49,59 @@
       @clear-filters="$emit('clear-filters')"
     />
 
+    <!-- Active Reader Reservations Banner (RF2.4 / US3-02) -->
+    <section
+      v-if="userReservations.length > 0"
+      class="paper-card rounded-2xl p-4 sm:p-5 border border-[#2D5A3F]/25 bg-[#F4F8F4] space-y-3"
+      aria-label="Mis reservas activas"
+    >
+      <div class="flex items-center justify-between gap-2">
+        <h3 class="text-sm font-bold font-serif text-[#1C241E] flex items-center gap-2">
+          <Bookmark class="w-4 h-4 text-[#2D5A3F]" />
+          <span>Mis Reservas Activas ({{ userReservations.length }})</span>
+        </h3>
+      </div>
+
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <div
+          v-for="res in userReservations"
+          :key="res.id"
+          class="p-3.5 rounded-xl bg-[#FAF7F0] border border-[#E3DAC9] flex items-center justify-between gap-3"
+        >
+          <div class="min-w-0 space-y-1">
+            <div class="flex flex-wrap items-center gap-1.5">
+              <span
+                class="px-2 py-0.5 rounded-full text-[10px] font-bold border"
+                :class="res.status === 'ready'
+                  ? 'bg-[#E9F2EB] text-[#2D5A3F] border-[#2D5A3F]/30'
+                  : 'bg-[#F5EFEB] text-[#9E4E36] border-[#9E4E36]/30'"
+              >
+                {{ res.status === 'ready' ? 'Lista para Retiro' : `En Cola · Turno #${res.queuePosition || 1}` }}
+              </span>
+              <span v-if="res.assignedItem?.barcode" class="font-mono text-[10px] font-semibold text-[#1C241E] bg-[#EBE5D8] px-2 py-0.5 rounded">
+                {{ res.assignedItem.barcode }}
+              </span>
+            </div>
+            <p class="font-serif font-bold text-xs sm:text-sm text-[#1C241E] truncate">
+              {{ res.work?.title || `Obra #${res.work?.id}` }}
+            </p>
+            <p class="text-[11px] text-[#4A584E]">
+              Retiro en <strong class="text-[#1C241E]">{{ res.pickupBranch?.name || 'Sede seleccionada' }}</strong>
+              <span v-if="res.expiresAt"> · Vence: {{ formatExpiry(res.expiresAt) }}</span>
+            </p>
+          </div>
+
+          <button
+            type="button"
+            @click="$emit('cancel-reservation', res)"
+            class="px-3 py-1.5 rounded-lg bg-[#F9EDED] hover:bg-[#F2DFDF] text-[#8C433E] border border-[#8C433E]/30 text-[11px] font-bold shrink-0 transition-colors"
+          >
+            Cancelar
+          </button>
+        </div>
+      </div>
+    </section>
+
     <!-- Works Grid -->
     <section class="space-y-6">
       <div class="flex items-center justify-between">
@@ -95,9 +148,11 @@
           :work="work"
           :branches="branches"
           :current-branch-id="currentBranchId"
+          :user-reservation="findUserReservation(work.id)"
           @select="$emit('open-work-detail', work)"
           @request-ill="$emit('open-ill-modal', work)"
-          @notify-availability="$emit('notify-availability', work)"
+          @reserve-work="$emit('reserve-work', work)"
+          @cancel-reservation="$emit('cancel-reservation', $event)"
         />
       </div>
 
@@ -115,7 +170,7 @@
 
 <script setup>
 import { computed } from 'vue';
-import { BookOpen, SearchX } from 'lucide-vue-next';
+import { BookOpen, SearchX, Bookmark } from 'lucide-vue-next';
 import BranchStatsOverview from '../components/BranchStatsOverview.vue';
 import CatalogFilterBar from '../components/CatalogFilterBar.vue';
 import WemiWorkCard from '../components/WemiWorkCard.vue';
@@ -129,6 +184,7 @@ const props = defineProps({
   selectedStatus: { type: String, default: 'all' },
   activeSubjects: { type: Array, default: () => [] },
   illTransfers: { type: Array, default: () => [] },
+  userReservations: { type: Array, default: () => [] },
   isLoading: { type: Boolean, default: false }
 });
 
@@ -140,8 +196,27 @@ defineEmits([
   'clear-filters',
   'open-work-detail',
   'open-ill-modal',
-  'notify-availability'
+  'reserve-work',
+  'cancel-reservation'
 ]);
+
+const findUserReservation = (workId) => {
+  return props.userReservations.find(r => Number(r.work?.id) === Number(workId)) || null;
+};
+
+const formatExpiry = (iso) => {
+  if (!iso) return '';
+  try {
+    return new Date(iso).toLocaleString('es-PE', {
+      month: 'short',
+      day: '2-digit',
+      hour: '2-digit',
+      minute: '2-digit'
+    });
+  } catch {
+    return String(iso);
+  }
+};
 
 const availableSubjects = [
   'Literatura Latinoamericana',
