@@ -221,6 +221,58 @@ export const apiService = {
   },
 
   /**
+   * GET /reservations - Fetch reservations (scope=mine for reader, scope=staff for circulation queue)
+   */
+  async getReservations(params = {}) {
+    const cleanParams = Object.fromEntries(
+      Object.entries(params).filter(([, v]) => v !== undefined && v !== null && v !== '')
+    );
+    const queryString = new URLSearchParams(cleanParams).toString();
+    const endpoint = queryString ? `/reservations?${queryString}` : '/reservations';
+    return request(endpoint, { method: 'GET' });
+  },
+
+  /**
+   * POST /reservations - Join Work-level FIFO reservation queue (RF2.4 / US3-02)
+   */
+  async createReservation(payload) {
+    return request('/reservations', {
+      method: 'POST',
+      body: payload,
+    });
+  },
+
+  /**
+   * DELETE /reservations/:id - Cancel active reservation
+   */
+  async cancelReservation(id) {
+    return request(`/reservations/${id}`, {
+      method: 'DELETE',
+    });
+  },
+
+  /**
+   * GET /notifications - Fetch authenticated user's in-app notifications inbox
+   */
+  async getNotifications() {
+    return request('/notifications', { method: 'GET' });
+  },
+
+  /**
+   * POST /notifications/:id/read - Mark single notification as read
+   */
+  async markNotificationRead(id) {
+    return request(`/notifications/${id}/read`, { method: 'POST' });
+  },
+
+  /**
+   * POST /notifications/read-all - Mark all notifications as read
+   */
+  async markAllNotificationsRead() {
+    return request('/notifications/read-all', { method: 'POST' });
+  },
+
+  /**
    * GET /users - Fetch user list (Admin only)
    */
   async getUsers() {

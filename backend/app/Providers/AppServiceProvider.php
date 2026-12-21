@@ -4,22 +4,27 @@ namespace App\Providers;
 
 use App\Domain\Contracts\CirculationRepositoryInterface;
 use App\Domain\Contracts\NotifierInterface;
+use App\Domain\Contracts\ReservationRepositoryInterface;
 use App\Domain\Contracts\TransferRepositoryInterface;
 use App\Domain\Contracts\WorkRepositoryInterface;
 use App\Domain\Services\CirculationService;
+use App\Domain\Services\ReservationService;
 use App\Domain\Services\TransferService;
 use App\Domain\Strategies\InterBranchTransfer;
 use App\Domain\Strategies\SameBranchTransfer;
-use App\Infrastructure\Notifications\LogNotifier;
+use App\Infrastructure\Notifications\DatabaseNotifier;
 use App\Infrastructure\Persistence\EloquentCirculationRepository;
+use App\Infrastructure\Persistence\EloquentReservationRepository;
 use App\Infrastructure\Persistence\EloquentTransferRepository;
 use App\Infrastructure\Persistence\EloquentWorkRepository;
 use App\Models\Branch;
 use App\Models\Loan;
+use App\Models\Reservation;
 use App\Models\Transfer;
 use App\Models\Work;
 use App\Policies\BranchPolicy;
 use App\Policies\LoanPolicy;
+use App\Policies\ReservationPolicy;
 use App\Policies\TransferPolicy;
 use App\Policies\WorkPolicy;
 use Illuminate\Support\Facades\Gate;
@@ -35,7 +40,8 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(WorkRepositoryInterface::class, EloquentWorkRepository::class);
         $this->app->bind(CirculationRepositoryInterface::class, EloquentCirculationRepository::class);
         $this->app->bind(TransferRepositoryInterface::class, EloquentTransferRepository::class);
-        $this->app->bind(NotifierInterface::class, LogNotifier::class);
+        $this->app->bind(ReservationRepositoryInterface::class, EloquentReservationRepository::class);
+        $this->app->bind(NotifierInterface::class, DatabaseNotifier::class);
 
         $this->app->bind(TransferService::class, function ($app) {
             return new TransferService(
@@ -49,6 +55,16 @@ class AppServiceProvider extends ServiceProvider
             );
         });
 
+        $this->app->bind(ReservationService::class, function ($app) {
+            return new ReservationService(
+                repository: $app->make(ReservationRepositoryInterface::class),
+                notifier: $app->make(NotifierInterface::class),
+                eventDispatcher: fn (object $event) => event($event),
+                holdHours: (int) config('circulation.reservation_hold_hours', ReservationService::DEFAULT_HOLD_HOURS),
+                maxActiveReservations: (int) config('circulation.max_active_reservations', ReservationService::DEFAULT_MAX_ACTIVE_RESERVATIONS),
+            );
+        });
+
         $this->app->bind(CirculationService::class, function ($app) {
             return new CirculationService(
                 repository: $app->make(CirculationRepositoryInterface::class),
@@ -58,6 +74,9 @@ class AppServiceProvider extends ServiceProvider
                     'circulation.overdue_suspension_multiplier',
                     CirculationService::DEFAULT_OVERDUE_SUSPENSION_MULTIPLIER
                 ),
+                notifier: $app->make(NotifierInterface::class),
+                eventDispatcher: fn (object $event) => event($event),
+                reservationHoldHours: (int) config('circulation.reservation_hold_hours', CirculationService::DEFAULT_RESERVATION_HOLD_HOURS),
             );
         });
     }
@@ -71,6 +90,7 @@ class AppServiceProvider extends ServiceProvider
         Gate::policy(Branch::class, BranchPolicy::class);
         Gate::policy(Loan::class, LoanPolicy::class);
         Gate::policy(Transfer::class, TransferPolicy::class);
+        Gate::policy(Reservation::class, ReservationPolicy::class);
 
         // Named Gates for Domain Capabilities
         Gate::define('manage-catalog', fn ($user) => (new WorkPolicy)->create($user));
@@ -84,5 +104,8 @@ class AppServiceProvider extends ServiceProvider
         Gate::define('can-receive-transfers', fn ($user) => (new TransferPolicy)->canReceiveAny($user));
         Gate::define('receive-transfer', fn ($user, $destinationBranchId) => (new TransferPolicy)->receive($user, $destinationBranchId));
         Gate::define('manage-transfers', fn ($user) => (new TransferPolicy)->markAsLost($user));
+        Gate::define('create-reservation', fn ($user) => (new ReservationPolicy)->create($user));
+        Gate::define('view-staff-reservations', fn ($user) => (new ReservationPolicy)->viewStaffQueue($user));
+        Gate::define('cancel-reservation', fn ($user, $reservationOwnerId, $pickupBranchId = null) => (new ReservationPolicy)->cancel($user, $reservationOwnerId, $pickupBranchId));
     }
 }

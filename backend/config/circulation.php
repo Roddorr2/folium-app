@@ -16,4 +16,8 @@ return [
     'max_active_loans' => (int) env('CIRCULATION_MAX_ACTIVE_LOANS', 5),
 
     'overdue_suspension_multiplier' => (int) env('CIRCULATION_OVERDUE_SUSPENSION_MULTIPLIER', 1),
+
+    'reservation_hold_hours' => (int) env('CIRCULATION_RESERVATION_HOLD_HOURS', 48),
+
+    'max_active_reservations' => (int) env('CIRCULATION_MAX_ACTIVE_RESERVATIONS', 5),
 ];

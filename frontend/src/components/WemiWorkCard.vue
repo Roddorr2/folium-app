@@ -78,8 +78,14 @@
             <PackageX class="w-4 h-4 text-folium-terracotta shrink-0" />
             Sin ejemplares físicos disponibles actualmente en red
           </p>
-          <p class="text-[11px] text-folium-sage">
-            Puedes solicitar una reserva o suscribirte a alertas de disponibilidad.
+          <p v-if="userReservation?.status === 'ready'" class="text-[11px] font-semibold text-[#2D5A3F]">
+            ¡Tu ejemplar {{ userReservation.assignedItem?.barcode || '' }} está listo para retiro en {{ userReservation.pickupBranch?.name || 'tu sede' }}!
+          </p>
+          <p v-else-if="userReservation?.status === 'pending'" class="text-[11px] font-semibold text-[#2D5A3F]">
+            Reserva registrada en cola (Turno #{{ userReservation.queuePosition || 1 }}). Te notificaremos al devolverse un ejemplar.
+          </p>
+          <p v-else class="text-[11px] text-folium-sage">
+            Puedes unirte a la cola de reservas para recibir asignación automática al próximo retorno.
           </p>
         </div>
       </template>
@@ -101,19 +107,21 @@
       <button 
         v-else
         type="button"
-        @click="toggleNotify"
-        :aria-pressed="isSubscribed"
-        :aria-label="(isSubscribed ? 'Alerta activada para ' : 'Suscribirme a alerta de disponibilidad de ') + work.title"
+        @click="handleReservationAction"
+        :aria-pressed="!!userReservation"
+        :aria-label="(userReservation ? 'Cancelar reserva de ' : 'Reservar turno en cola FIFO para ') + work.title"
         :class="[
           'w-full sm:flex-1 py-3 px-4 min-h-[44px] rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2',
-          isSubscribed
+          userReservation
             ? 'bg-[#E9F2EB] text-[#2D5A3F] border border-[#2D5A3F]/30 hover:bg-[#DCEDE0] focus-visible:outline-[#2D5A3F]'
             : 'bg-[#F9EDED] hover:bg-[#F2DFDF] text-[#8C433E] border border-[#8C433E]/30 focus-visible:outline-[#8C433E]'
         ]"
       >
-        <Check v-if="isSubscribed" class="w-3.5 h-3.5 text-[#2D5A3F]" />
+        <Check v-if="userReservation" class="w-3.5 h-3.5 text-[#2D5A3F]" />
         <Bell v-else class="w-3.5 h-3.5 text-[#8C433E]" />
-        <span>{{ isSubscribed ? 'Alerta de Disponibilidad Activada' : 'Suscribirme a Alerta de Disponibilidad' }}</span>
+        <span v-if="userReservation?.status === 'ready'">Lista para Retiro · Cancelar</span>
+        <span v-else-if="userReservation">En Cola (Turno #{{ userReservation.queuePosition || 1 }}) · Cancelar</span>
+        <span v-else>Reservar Turno</span>
       </button>
 
       <button 
@@ -137,25 +145,24 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue';
+import { computed } from 'vue';
 import { BookOpen, Building2, Truck, PackageX, Bell, Check, Bookmark } from 'lucide-vue-next';
 
 const props = defineProps({
   work: { type: Object, required: true },
   branches: { type: Array, required: true },
-  currentBranchId: { type: Number, default: 1 }
+  currentBranchId: { type: Number, default: 1 },
+  userReservation: { type: Object, default: null }
 });
 
-const emit = defineEmits(['select', 'request-ill', 'notify-availability']);
+const emit = defineEmits(['select', 'request-ill', 'reserve-work', 'cancel-reservation']);
 
-const isSubscribed = ref(false);
-
-const toggleNotify = () => {
-  isSubscribed.value = !isSubscribed.value;
-  emit('notify-availability', {
-    work: props.work,
-    subscribed: isSubscribed.value
-  });
+const handleReservationAction = () => {
+  if (props.userReservation) {
+    emit('cancel-reservation', props.userReservation);
+  } else {
+    emit('reserve-work', props.work);
+  }
 };
 
 // Calculate total available physical copies directly from WorkSummaryResource

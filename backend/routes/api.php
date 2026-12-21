@@ -4,6 +4,8 @@ use App\Http\Controllers\AuthController;
 use App\Http\Controllers\BranchController;
 use App\Http\Controllers\LanguageController;
 use App\Http\Controllers\LoanController;
+use App\Http\Controllers\NotificationController;
+use App\Http\Controllers\ReservationController;
 use App\Http\Controllers\TransferController;
 use App\Http\Controllers\UserController;
 use App\Http\Controllers\WorkController;
@@ -58,6 +60,12 @@ Route::prefix('v1')->group(function () {
 
         Route::post('/loans', [LoanController::class, 'store']);
         Route::post('/loans/return', [LoanController::class, 'returnByBarcode']);
+        Route::get('/reservations', [ReservationController::class, 'index']);
+        Route::post('/reservations', [ReservationController::class, 'store']);
+        Route::delete('/reservations/{id}', [ReservationController::class, 'destroy']);
+        Route::get('/notifications', [NotificationController::class, 'index']);
+        Route::post('/notifications/read-all', [NotificationController::class, 'markAllAsRead']);
+        Route::post('/notifications/{id}/read', [NotificationController::class, 'markAsRead']);
         Route::get('/transfers', [TransferController::class, 'index']);
         Route::post('/transfers', [TransferController::class, 'store']);
         Route::post('/transfers/{id}/receive', [TransferController::class, 'receive']);

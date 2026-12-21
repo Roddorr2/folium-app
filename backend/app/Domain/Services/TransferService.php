@@ -249,6 +249,8 @@ class TransferService
                         $recipientId,
                         'Tu solicitud de préstamo intersede fue cancelada debido a una incidencia en transporte. El ejemplar fue reportado como extraviado.',
                         [
+                            'type' => 'transfer_lost',
+                            'title' => 'Incidencia en Transferencia ILL',
                             'transfer_id' => (int) $transferId,
                             'item_id' => (int) $transfer['item_id'],
                             'reason' => $cleanReason,

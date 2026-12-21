@@ -20,6 +20,7 @@ class DatabaseSeeder extends Seeder
             ItemSeeder::class,
             UserSeeder::class,
             TransferSeeder::class,
+            ReservationSeeder::class,
         ]);
     }
 }
