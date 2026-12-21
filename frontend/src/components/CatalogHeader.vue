@@ -77,7 +77,73 @@
         </div>
 
         <!-- Auth Action: Logged In Staff Pill vs Discrete Login Link -->
-        <div v-if="currentUser" class="flex items-center gap-1 sm:gap-2 shrink-0">
+        <div v-if="currentUser" class="flex items-center gap-1 sm:gap-2 shrink-0 relative">
+          <!-- In-App Notifications Bell (RF6.2 / US3-02) -->
+          <div class="relative">
+            <button
+              type="button"
+              @click="isNotificationsOpen = !isNotificationsOpen"
+              class="relative p-1.5 sm:p-2 rounded-lg sm:rounded-xl bg-[#FAF7F0] hover:bg-[#EBE5D8] text-[#1C241E] border border-[#E2DAC8] transition-colors min-h-[30px] sm:min-h-[34px] min-w-[30px] sm:min-w-[34px] flex items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2D5A3F]"
+              aria-label="Abrir notificaciones"
+              :aria-expanded="isNotificationsOpen"
+              title="Notificaciones"
+            >
+              <Bell class="w-3.5 h-3.5 sm:w-4 sm:h-4 text-[#2D5A3F]" />
+              <span
+                v-if="unreadNotificationsCount > 0"
+                class="absolute -top-1 -right-1 min-w-[16px] h-4 px-1 rounded-full bg-[#8C433E] text-[#F9F6F0] text-[10px] font-bold flex items-center justify-center leading-none"
+              >
+                {{ unreadNotificationsCount > 9 ? '9+' : unreadNotificationsCount }}
+              </span>
+            </button>
+
+            <!-- Notifications Dropdown -->
+            <div
+              v-if="isNotificationsOpen"
+              class="absolute right-0 mt-2 w-80 sm:w-96 max-w-[90vw] rounded-2xl bg-[#FAF7F0] border border-[#D8CEBC] shadow-xl z-50 overflow-hidden"
+              role="region"
+              aria-label="Bandeja de notificaciones"
+            >
+              <div class="px-4 py-3 border-b border-[#E3DAC9] bg-[#F3EFE6] flex items-center justify-between gap-2">
+                <span class="font-serif font-bold text-xs text-[#1C241E]">
+                  Notificaciones ({{ unreadNotificationsCount }} sin leer)
+                </span>
+                <button
+                  v-if="unreadNotificationsCount > 0"
+                  type="button"
+                  @click="$emit('mark-all-notifications-read')"
+                  class="text-[11px] font-semibold text-[#2D5A3F] hover:underline"
+                >
+                  Marcar todas leídas
+                </button>
+              </div>
+
+              <div v-if="notifications.length === 0" class="p-6 text-center text-xs text-[#6E7B72]">
+                No tienes notificaciones registradas todavía.
+              </div>
+
+              <ul v-else class="max-h-72 overflow-y-auto divide-y divide-[#E3DAC9]">
+                <li
+                  v-for="item in notifications"
+                  :key="item.id"
+                  @click="!item.isRead && $emit('mark-notification-read', item.id)"
+                  :class="item.isRead ? 'bg-[#FAF7F0] opacity-80' : 'bg-[#E9F2EB]/60 cursor-pointer hover:bg-[#E9F2EB]'"
+                  class="p-3.5 transition-colors space-y-1"
+                >
+                  <div class="flex items-start justify-between gap-2">
+                    <p class="text-xs font-bold text-[#1C241E] leading-snug">{{ item.title }}</p>
+                    <span
+                      v-if="!item.isRead"
+                      class="w-2 h-2 rounded-full bg-[#2D5A3F] shrink-0 mt-1"
+                      aria-label="Sin leer"
+                    ></span>
+                  </div>
+                  <p class="text-[11px] text-[#4A584E] leading-relaxed">{{ item.message }}</p>
+                </li>
+              </ul>
+            </div>
+          </div>
+
           <!-- Píldora de Usuario con Tratamiento Editorial Compacto (Visible en tablet/desktop) -->
           <div 
             class="hidden sm:flex items-center gap-1.5 sm:gap-2 px-2.5 sm:px-3 py-1.5 rounded-full bg-[#E9F2EB] border border-[#2D5A3F]/20 text-[#2D5A3F]"
@@ -150,18 +216,29 @@
 </template>
 
 <script setup>
-import { computed } from 'vue';
-import { Feather, MapPin, BookOpen, UserCheck, LogOut } from 'lucide-vue-next';
+import { ref, computed } from 'vue';
+import { Feather, MapPin, BookOpen, UserCheck, LogOut, Bell } from 'lucide-vue-next';
 
 const props = defineProps({
   branches: { type: Array, required: true },
   currentBranchId: { type: Number, required: true },
   activePortal: { type: String, default: 'reader' },
   currentUser: { type: Object, default: null },
-  canAccessStaff: { type: Boolean, default: false }
+  canAccessStaff: { type: Boolean, default: false },
+  notifications: { type: Array, default: () => [] },
+  unreadNotificationsCount: { type: Number, default: 0 }
 });
 
-defineEmits(['change-branch', 'navigate', 'open-login', 'logout']);
+defineEmits([
+  'change-branch',
+  'navigate',
+  'open-login',
+  'logout',
+  'mark-notification-read',
+  'mark-all-notifications-read'
+]);
+
+const isNotificationsOpen = ref(false);
 
 const userShortLabel = computed(() => {
   if (!props.currentUser) return '';

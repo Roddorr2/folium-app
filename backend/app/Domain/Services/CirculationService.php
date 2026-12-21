@@ -5,10 +5,13 @@ declare(strict_types=1);
 namespace App\Domain\Services;
 
 use App\Domain\Contracts\CirculationRepositoryInterface;
+use App\Domain\Contracts\NotifierInterface;
+use App\Domain\Events\ReservationAssignedEvent;
 use App\Domain\Exceptions\BorrowerIneligibleException;
 use App\Domain\Exceptions\CirculationResourceNotFoundException;
 use App\Domain\Exceptions\ItemNotAvailableException;
 use App\Domain\Exceptions\LoanReturnConflictException;
+use Closure;
 use DateTimeImmutable;
 use DateTimeInterface;
 
@@ -20,11 +23,19 @@ class CirculationService
 
     public const DEFAULT_OVERDUE_SUSPENSION_MULTIPLIER = 1;
 
+    public const DEFAULT_RESERVATION_HOLD_HOURS = 48;
+
+    /**
+     * @param  (Closure(object): void)|null  $eventDispatcher
+     */
     public function __construct(
         private CirculationRepositoryInterface $repository,
         private int $maxActiveLoans = self::DEFAULT_MAX_ACTIVE_LOANS,
         private int $defaultLoanDays = self::DEFAULT_LOAN_DAYS,
-        private int $overdueSuspensionMultiplier = self::DEFAULT_OVERDUE_SUSPENSION_MULTIPLIER
+        private int $overdueSuspensionMultiplier = self::DEFAULT_OVERDUE_SUSPENSION_MULTIPLIER,
+        private ?NotifierInterface $notifier = null,
+        private ?Closure $eventDispatcher = null,
+        private int $reservationHoldHours = self::DEFAULT_RESERVATION_HOLD_HOURS
     ) {}
 
     /**
@@ -49,13 +60,27 @@ class CirculationService
             }
 
             $currentStatus = (string) ($item['status'] ?? '');
-            if ($currentStatus !== 'available') {
+            if (! in_array($currentStatus, ['available', 'reserved'], true)) {
                 throw new ItemNotAvailableException("El ejemplar no se encuentra disponible para préstamo (Estado: {$currentStatus}).");
             }
 
             $borrower = $this->repository->findBorrowerByIdentifier($normalizedIdentifier);
             if (! $borrower) {
                 throw new CirculationResourceNotFoundException("No se encontró ningún usuario registrado con el DNI o correo '{$normalizedIdentifier}'.");
+            }
+
+            $readyReservation = null;
+            if ($currentStatus === 'reserved') {
+                $readyReservation = $this->repository->findReadyReservationForItemAndUser(
+                    $item['id'],
+                    $borrower['id'],
+                    $issuedAt
+                );
+                if (! $readyReservation) {
+                    throw new ItemNotAvailableException(
+                        'El ejemplar se encuentra reservado para otro lector en cola de espera.'
+                    );
+                }
             }
 
             $suspendedUntilRaw = $borrower['suspended_until'] ?? null;
@@ -78,11 +103,15 @@ class CirculationService
                 );
             }
 
-            $transitioned = $this->repository->transitionItemStatusFrom($item['id'], 'available', 'loaned');
+            $transitioned = $this->repository->transitionItemStatusFrom($item['id'], $currentStatus, 'loaned');
             if (! $transitioned) {
                 throw new ItemNotAvailableException(
                     "El ejemplar con código de barras {$barcode} ya no se encuentra disponible para préstamo."
                 );
+            }
+
+            if ($readyReservation !== null) {
+                $this->repository->markReservationFulfilled($readyReservation['id']);
             }
 
             $dueDate = $issuedAt->modify('+'.$this->defaultLoanDays.' days');
@@ -262,12 +291,54 @@ class CirculationService
             ];
         }
 
-        // 4. Home-branch return: check pending reservations (RF2.4 hook) or mark available
+        // 4. Home-branch return: auto-assign oldest eligible FIFO reservation (RF2.4 / US3-02 / CIR-03) or mark available
         $workId = $item['work_id'] ?? $item['manifestation_id'] ?? $item['id'];
-        $hasReservations = $this->repository->hasActiveReservations($workId);
-        $nextItemStatus = $hasReservations ? 'reserved' : 'available';
+        $expiresAt = $returnedAt->modify('+'.$this->reservationHoldHours.' hours');
+        $assignedReservation = $this->repository->assignItemToNextEligibleReservation(
+            $workId,
+            $item['id'],
+            $returnedAt,
+            $expiresAt
+        );
+
+        $hasFallbackReservation = $assignedReservation === null && $this->repository->hasActiveReservations($workId);
+        $nextItemStatus = ($assignedReservation !== null || $hasFallbackReservation) ? 'reserved' : 'available';
 
         $this->repository->updateItemState($item['id'], $nextItemStatus, $homeBranchId);
+
+        if ($assignedReservation !== null) {
+            $workTitle = (string) ($assignedReservation['work_title'] ?? "Obra #{$workId}");
+            $barcodeLabel = (string) ($item['barcode'] ?? "#{$item['id']}");
+            $pickupBranchName = (string) ($assignedReservation['pickup_branch_name'] ?? "Sede #{$assignedReservation['pickup_branch_id']}");
+
+            if ($this->notifier !== null && ! empty($assignedReservation['user_id'])) {
+                $this->notifier->notifyUser(
+                    $assignedReservation['user_id'],
+                    "Tu reserva de \"{$workTitle}\" ya tiene el ejemplar {$barcodeLabel} asignado para retiro en {$pickupBranchName}. Disponible hasta ".$expiresAt->format('Y-m-d H:i').'.',
+                    [
+                        'type' => 'reservation_ready',
+                        'title' => 'Ejemplar Disponible para Retiro',
+                        'reservation_id' => (int) $assignedReservation['id'],
+                        'work_id' => (int) $workId,
+                        'item_id' => (int) $item['id'],
+                        'barcode' => $barcodeLabel,
+                        'pickup_branch_id' => (int) $assignedReservation['pickup_branch_id'],
+                        'expires_at' => $expiresAt->format(DateTimeInterface::ATOM),
+                    ]
+                );
+            }
+
+            if ($this->eventDispatcher !== null) {
+                ($this->eventDispatcher)(new ReservationAssignedEvent(
+                    reservationId: $assignedReservation['id'],
+                    workId: $workId,
+                    itemId: $item['id'],
+                    userId: $assignedReservation['user_id'],
+                    pickupBranchId: $assignedReservation['pickup_branch_id'],
+                    expiresAt: $expiresAt->format(DateTimeInterface::ATOM)
+                ));
+            }
+        }
 
         return [
             'loan_id' => $loanId,
@@ -285,7 +356,10 @@ class CirculationService
             'suspension_applied' => $suspensionApplied,
             'suspended_until' => $suspendedUntilIso,
             'transfer' => null,
-            'message' => 'Devolución procesada exitosamente en sede de origen.',
+            'assigned_reservation' => $assignedReservation,
+            'message' => $assignedReservation !== null
+                ? 'Devolución procesada. El ejemplar fue asignado automáticamente a la reserva más antigua en cola (retener en mostrador).'
+                : 'Devolución procesada exitosamente en sede de origen.',
         ];
     }
 }

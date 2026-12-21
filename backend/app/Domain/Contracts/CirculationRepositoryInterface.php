@@ -45,4 +45,19 @@ interface CirculationRepositoryInterface
     public function hasActiveReservations(string|int $workId): bool;
 
     public function getOldestPendingReservation(string|int $workId): ?array;
+
+    public function assignItemToNextEligibleReservation(
+        string|int $workId,
+        string|int $itemId,
+        DateTimeInterface $assignedAt,
+        DateTimeInterface $expiresAt
+    ): ?array;
+
+    public function findReadyReservationForItemAndUser(
+        string|int $itemId,
+        string|int $userId,
+        DateTimeInterface $now
+    ): ?array;
+
+    public function markReservationFulfilled(string|int $reservationId): bool;
 }

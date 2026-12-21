@@ -304,6 +304,11 @@
       <TransfersManagementView @transfer-received="$emit('transfer-received')" />
     </section>
 
+    <!-- Module 3B: FIFO Reservations Queue (Admin, Network Librarian & Branch Librarian) -->
+    <section v-else-if="activeModule === 'reservations' && canManageTransfers">
+      <ReservationsManagementView @reservation-updated="$emit('transfer-received')" />
+    </section>
+
     <!-- Module 4: Network Branches Management (Admin Only) -->
     <section v-else-if="activeModule === 'branches' && canManageAdmin">
       <BranchesManagementView />
@@ -339,6 +344,7 @@ import StaffNavBar from '../components/StaffNavBar.vue';
 import BranchesManagementView from './BranchesManagementView.vue';
 import UsersManagementView from './UsersManagementView.vue';
 import TransfersManagementView from './TransfersManagementView.vue';
+import ReservationsManagementView from './ReservationsManagementView.vue';
 import Forbidden403 from './Forbidden403.vue';
 import ConfirmModal from '../components/ConfirmModal.vue';
 import { useAuth } from '../composables/useAuth';
@@ -362,7 +368,7 @@ const canManageAdmin = computed(() => canAccess(['admin']));
 const canAccessModule = (mod) => {
   if (mod === 'cataloging') return canManageCatalog.value;
   if (mod === 'circulation') return canOperateCirculation.value;
-  if (mod === 'transfers') return canManageTransfers.value;
+  if (mod === 'transfers' || mod === 'reservations') return canManageTransfers.value;
   if (mod === 'branches' || mod === 'users') return canManageAdmin.value;
   return false;
 };
@@ -409,6 +415,8 @@ const syncModuleFromRoute = () => {
     requested = 'users';
   } else if (route.path === '/transfers') {
     requested = 'transfers';
+  } else if (route.path === '/reservations') {
+    requested = 'reservations';
   } else if (route.path === '/catalog/manage' || route.path === '/catalog') {
     requested = 'cataloging';
   } else if (route.path === '/circulation') {
@@ -441,6 +449,8 @@ const handleSelectModule = (mod) => {
     router.push('/admin/users');
   } else if (mod === 'transfers') {
     router.push('/transfers');
+  } else if (mod === 'reservations') {
+    router.push('/reservations');
   } else if (mod === 'cataloging') {
     router.push('/catalog/manage');
   } else if (mod === 'circulation') {

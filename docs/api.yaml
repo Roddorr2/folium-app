@@ -537,6 +537,120 @@ components:
           oneOf:
             - $ref: '#/components/schemas/TransferSummaryResource'
             - type: "null"
+        assignedReservation:
+          oneOf:
+            - $ref: '#/components/schemas/ReservationDetailResource'
+            - type: "null"
+
+    ReservationSummaryResource:
+      type: object
+      required: [id, status]
+      properties:
+        id:
+          type: integer
+          example: 21
+        status:
+          type: string
+          enum: [pending, ready, fulfilled, cancelled, expired]
+          example: pending
+        queuePosition:
+          type: [integer, "null"]
+          example: 1
+        work:
+          type: [object, "null"]
+          properties:
+            id:
+              type: integer
+              example: 104
+            title:
+              type: [string, "null"]
+              example: La Casa de los Espíritus
+            dewey:
+              type: [string, "null"]
+              example: 863.64 A43
+        pickupBranch:
+          oneOf:
+            - $ref: '#/components/schemas/BranchRef'
+            - type: "null"
+        assignedItem:
+          type: [object, "null"]
+          properties:
+            id:
+              type: integer
+              example: 8
+            barcode:
+              type: [string, "null"]
+              example: CASA-C1
+            shelfLocation:
+              type: [string, "null"]
+              example: ESTANTE-C03
+        assignedAt:
+          type: [string, "null"]
+          format: date-time
+          example: null
+        expiresAt:
+          type: [string, "null"]
+          format: date-time
+          example: null
+        cancelledAt:
+          type: [string, "null"]
+          format: date-time
+          example: null
+        reservedAt:
+          type: [string, "null"]
+          format: date-time
+          example: "2026-12-19T12:00:00+00:00"
+
+    ReservationDetailResource:
+      allOf:
+        - $ref: '#/components/schemas/ReservationSummaryResource'
+        - type: object
+          properties:
+            borrower:
+              type: [object, "null"]
+              properties:
+                id:
+                  type: integer
+                  example: 6
+                name:
+                  type: [string, "null"]
+                  example: Investigador Botánico Lector
+                email:
+                  type: [string, "null"]
+                  example: reader@folium.org
+                dni:
+                  type: [string, "null"]
+                  example: "00600700"
+
+    NotificationResource:
+      type: object
+      required: [id, type, title, message, isRead]
+      properties:
+        id:
+          type: integer
+          example: 1
+        type:
+          type: string
+          example: reservation_ready
+        title:
+          type: string
+          example: Ejemplar Disponible para Retiro
+        message:
+          type: string
+          example: Tu reserva ya tiene un ejemplar asignado para retiro en mostrador.
+        payload:
+          type: object
+        isRead:
+          type: boolean
+          example: false
+        readAt:
+          type: [string, "null"]
+          format: date-time
+          example: null
+        createdAt:
+          type: [string, "null"]
+          format: date-time
+          example: "2026-12-19T12:10:00+00:00"
 
     ManifestationResource:
       type: object
@@ -1651,3 +1765,202 @@ paths:
           description: "La transferencia no está en estado in_transit o pending, o ya fue resuelta"
         '422':
           description: "Error de validación (motivo faltante o menor a 5 caracteres)"
+
+  /reservations:
+    get:
+      tags: [Circulación e ILL]
+      summary: Listar reservas propias o cola FIFO de mostrador
+      description: "Devuelve las reservas activas del usuario autenticado (scope=mine) o la cola de mostrador (scope=staff, restringida a admin, network_librarian y librarian de su sede)."
+      operationId: listReservations
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: status
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [active, pending, ready, fulfilled, cancelled, expired, all]
+        - name: scope
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [mine, staff]
+        - name: branch_id
+          in: query
+          required: false
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Listado de reservas
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: success
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ReservationDetailResource'
+        '401':
+          description: No autenticado
+        '403':
+          description: Rol sin permiso para consultar la cola de personal
+    post:
+      tags: [Circulación e ILL]
+      summary: Registrar reserva en cola FIFO para una obra sin ejemplares disponibles
+      description: "Agrega al usuario autenticado a la cola FIFO por Obra (RF2.4 / US3-02 / CIR-03) cuando no existen ejemplares disponibles en la red y el usuario no está suspendido."
+      operationId: createReservation
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [work_id]
+              properties:
+                work_id:
+                  type: integer
+                  example: 104
+                pickup_branch_id:
+                  type: [integer, "null"]
+                  example: 3
+      responses:
+        '201':
+          description: Reserva registrada en cola FIFO
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: created
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/ReservationDetailResource'
+        '401':
+          description: No autenticado
+        '403':
+          description: Rol sin permiso para crear reservas
+        '409':
+          description: "Existen ejemplares disponibles, reserva duplicada o préstamo activo de la misma obra"
+        '422':
+          description: "Error de validación, usuario suspendido o límite máximo de reservas activas alcanzado"
+
+  /reservations/{id}:
+    delete:
+      tags: [Circulación e ILL]
+      summary: Cancelar una reserva activa (con reasignación FIFO automática si tenía ejemplar retenido)
+      operationId: cancelReservation
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Reserva cancelada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: cancelled
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/ReservationDetailResource'
+        '401':
+          description: No autenticado
+        '403':
+          description: No autorizado para cancelar esta reserva
+        '404':
+          description: Reserva no encontrada
+        '409':
+          description: La reserva ya fue cerrada o cancelada
+
+  /notifications:
+    get:
+      tags: [Usuarios y Roles]
+      summary: Listar bandeja de notificaciones in-app del usuario autenticado
+      operationId: listNotifications
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Notificaciones del usuario autenticado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: success
+                  unreadCount:
+                    type: integer
+                    example: 1
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/NotificationResource'
+        '401':
+          description: No autenticado
+
+  /notifications/read-all:
+    post:
+      tags: [Usuarios y Roles]
+      summary: Marcar todas las notificaciones del usuario autenticado como leídas
+      operationId: markAllNotificationsRead
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Todas las notificaciones marcadas como leídas
+        '401':
+          description: No autenticado
+
+  /notifications/{id}/read:
+    post:
+      tags: [Usuarios y Roles]
+      summary: Marcar una notificación específica como leída
+      operationId: markNotificationRead
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: id
+          in: path
+          required: true
+          schema:
+            type: integer
+      responses:
+        '200':
+          description: Notificación actualizada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: updated
+                  data:
+                    $ref: '#/components/schemas/NotificationResource'
+        '401':
+          description: No autenticado
+        '404':
+          description: Notificación no encontrada
