@@ -119,6 +119,103 @@ export const apiService = {
   },
 
   /**
+   * POST /works/:workId/expressions - Add an Expression to a Work (RF1.1)
+   */
+  async createExpression(workId, data) {
+    return request(`/works/${workId}/expressions`, {
+      method: 'POST',
+      body: data,
+    });
+  },
+
+  /**
+   * PUT /expressions/:id - Update an Expression (RF1.1)
+   */
+  async updateExpression(id, data) {
+    return request(`/expressions/${id}`, {
+      method: 'PUT',
+      body: data,
+    });
+  },
+
+  /**
+   * DELETE /expressions/:id - Delete an Expression (RF1.1)
+   */
+  async deleteExpression(id) {
+    return request(`/expressions/${id}`, {
+      method: 'DELETE',
+    });
+  },
+
+  /**
+   * POST /expressions/:expressionId/manifestations - Add a Manifestation (RF1.1)
+   */
+  async createManifestation(expressionId, data) {
+    return request(`/expressions/${expressionId}/manifestations`, {
+      method: 'POST',
+      body: data,
+    });
+  },
+
+  /**
+   * PUT /manifestations/:id - Update a Manifestation (RF1.1)
+   */
+  async updateManifestation(id, data) {
+    return request(`/manifestations/${id}`, {
+      method: 'PUT',
+      body: data,
+    });
+  },
+
+  /**
+   * DELETE /manifestations/:id - Delete a Manifestation (RF1.1)
+   */
+  async deleteManifestation(id) {
+    return request(`/manifestations/${id}`, {
+      method: 'DELETE',
+    });
+  },
+
+  /**
+   * POST /manifestations/:manifestationId/items - Add a single physical Item (RF1.1 / RF1.3 / RF1.4)
+   */
+  async createItem(manifestationId, data) {
+    return request(`/manifestations/${manifestationId}/items`, {
+      method: 'POST',
+      body: data,
+    });
+  },
+
+  /**
+   * POST /manifestations/:manifestationId/items/batch - Batch create N Items with sequential barcodes (US2-02)
+   */
+  async batchCreateItems(manifestationId, data) {
+    return request(`/manifestations/${manifestationId}/items/batch`, {
+      method: 'POST',
+      body: data,
+    });
+  },
+
+  /**
+   * PUT /items/:id - Update physical Item (RF1.1)
+   */
+  async updateItem(id, data) {
+    return request(`/items/${id}`, {
+      method: 'PUT',
+      body: data,
+    });
+  },
+
+  /**
+   * DELETE /items/:id - Delete a non-circulating physical Item (RF1.1)
+   */
+  async deleteItem(id) {
+    return request(`/items/${id}`, {
+      method: 'DELETE',
+    });
+  },
+
+  /**
    * OPTIONS /works - CORS preflight check call
    */
   async checkOptions(endpoint = '/works') {
