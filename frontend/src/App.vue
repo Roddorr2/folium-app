@@ -30,6 +30,7 @@
         :selected-status="selectedStatus"
         :active-subjects="activeSubjects"
         :ill-transfers="illTransfers"
+        :active-in-transit-count="activeInTransitCount"
         :user-reservations="userReservations"
         :is-loading="isLoadingWorks"
         @update:searchQuery="searchQuery = $event"
@@ -181,6 +182,7 @@ const selectedBranch = ref('all');
 const selectedStatus = ref('all');
 const activeSubjects = ref([]);
 const illTransfers = ref([]);
+const activeInTransitCount = ref(0);
 const userReservations = ref([]);
 const notifications = ref([]);
 const unreadNotificationsCount = ref(0);
@@ -324,19 +326,25 @@ const handleLoginSuccess = (payload) => {
   }
 };
 
-const handleLogout = () => {
-  authLogout();
-  userReservations.value = [];
-  notifications.value = [];
-  unreadNotificationsCount.value = 0;
-  activePortal.value = 'reader';
-  router.push('/');
-  addToast({
-    title: 'Sesión Finalizada',
-    message: 'Has salido del área de personal. Retornando al catálogo público.',
-    type: 'info',
-    tag: 'Autenticación'
-  });
+const handleLogout = async () => {
+  try {
+    await apiService.logout();
+  } catch {
+    // Even if token already expired server-side, clear local session cleanly
+  } finally {
+    authLogout();
+    userReservations.value = [];
+    notifications.value = [];
+    unreadNotificationsCount.value = 0;
+    activePortal.value = 'reader';
+    router.push('/');
+    addToast({
+      title: 'Sesión Finalizada',
+      message: 'Has cerrado sesión correctamente.',
+      type: 'info',
+      tag: 'Autenticación'
+    });
+  }
 };
 
 const handleChangeBranch = (branchId) => {
@@ -661,6 +669,10 @@ const loadWorksFromApi = async () => {
       works.value = [];
     }
 
+    if (typeof res?.meta?.activeInTransitCount === 'number') {
+      activeInTransitCount.value = res.meta.activeInTransitCount;
+    }
+
     if (branches.value.length === 0) {
       const branchRes = await apiService.getBranches();
       if (branchRes.data) {
@@ -779,12 +791,14 @@ const handleUpdateWork = async ({ id, updatedData }) => {
 
 const handleDeleteWork = async (workId) => {
   if (!canManageCatalog.value) return;
+  const targetWork = works.value.find(w => w.id === workId);
+  const workLabel = targetWork?.title ? `"${targetWork.title}"` : 'seleccionada';
   try {
     await apiService.deleteWork(workId);
     works.value = works.value.filter(w => w.id !== workId);
     addToast({
       title: 'Obra Eliminada',
-      message: `La obra #${workId} ha sido eliminada del catálogo.`,
+      message: `La obra ${workLabel} ha sido eliminada del catálogo.`,
       type: 'info',
       tag: 'Catalogación'
     });

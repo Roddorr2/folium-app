@@ -965,6 +965,12 @@ paths:
                   status:
                     type: string
                     example: success
+                  meta:
+                    type: object
+                    properties:
+                      activeInTransitCount:
+                        type: integer
+                        example: 3
                   data:
                     type: array
                     items:

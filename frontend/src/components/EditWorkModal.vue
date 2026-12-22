@@ -8,7 +8,6 @@
       aria-modal="true"
       aria-labelledby="edit-work-modal-title"
       tabindex="-1"
-      @click.self="$emit('close')"
     >
       <!-- Bottom Sheet on Mobile (< md) / Centered Modal on Desktop (>= md) -->
       <div class="bg-[#F9F6F0] rounded-t-2xl md:rounded-2xl rounded-b-none md:rounded-b-2xl max-w-2xl w-full max-h-[90dvh] md:max-h-[85vh] flex flex-col border-t-2 md:border border-[#E3DAC9] shadow-paper-lg overflow-hidden animate-in slide-in-from-bottom-6 md:slide-in-from-bottom-0 md:zoom-in-95 duration-200 motion-reduce:animate-none">

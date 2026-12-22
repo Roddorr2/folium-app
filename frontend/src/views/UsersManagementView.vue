@@ -77,13 +77,19 @@
                     {{ user.initials || 'U' }}
                   </div>
                   <div>
-                    <div class="flex items-center gap-2">
+                    <div class="flex items-center gap-2 flex-wrap">
                       <span class="font-bold font-serif text-sm block text-[#1C241E]">{{ user.name }}</span>
                       <span 
                         v-if="isCurrentUser(user.id)" 
                         class="px-2 py-0.5 rounded-md bg-[#E9F2EB] text-[#2D5A3F] text-[10px] font-bold border border-[#2D5A3F]/20 uppercase tracking-wider"
                       >
                         (Tú)
+                      </span>
+                      <span
+                        v-if="user.isSuspended"
+                        class="px-2 py-0.5 rounded-md bg-[#F9EDED] text-[#8C433E] text-[10px] font-bold border border-[#8C433E]/30 uppercase tracking-wider"
+                      >
+                        Suspendido
                       </span>
                     </div>
                     <span v-if="user.dni" class="text-[11px] text-[#6E7B72]">DNI: {{ user.dni }}</span>
@@ -191,6 +197,12 @@
                   >
                     (Tú)
                   </span>
+                  <span
+                    v-if="user.isSuspended"
+                    class="px-1.5 py-0.5 rounded bg-[#F9EDED] text-[#8C433E] text-[10px] font-bold border border-[#8C433E]/30 uppercase tracking-wider shrink-0"
+                  >
+                    Suspendido
+                  </span>
                 </div>
                 <span class="font-mono text-[11px] text-[#2D5A3F] block truncate mt-0.5" :title="user.email">{{ user.email }}</span>
                 <span v-if="user.dni" class="text-[10px] text-[#6E7B72] block mt-0.5">DNI: {{ user.dni }}</span>
@@ -256,7 +268,6 @@
         aria-modal="true"
         aria-labelledby="user-modal-title"
         tabindex="-1"
-        @click.self="closeModal"
       >
         <div class="paper-card w-full max-w-lg rounded-t-3xl md:rounded-2xl rounded-b-none md:rounded-b-2xl p-6 sm:p-8 border-t md:border border-[#E3DAC9] shadow-2xl relative space-y-5 max-h-[90dvh] md:max-h-[85vh] flex flex-col overflow-y-auto">
           <!-- Drag Handle -->
@@ -287,30 +298,80 @@
             {{ validationError }}
           </div>
 
-          <!-- Form -->
+          <!-- Form with RF7.1 Reactive Validation -->
           <form novalidate @submit.prevent="saveUser" class="space-y-4 font-sans">
             <div class="space-y-1.5">
               <label for="user-name" class="block text-xs font-semibold text-[#1C241E]">Nombre Completo *</label>
               <input 
                 id="user-name"
                 v-model="form.name"
-                required
-                type="text" 
+                @blur="touchField('name')"
+                @input="touchField('name')"
+                type="text"
+                aria-required="true"
+                :aria-invalid="!!(errors.name && touched.name)"
+                :aria-describedby="errors.name && touched.name ? 'user-name-error' : undefined"
                 placeholder="Ej. María Elena Izquierdo"
-                class="w-full px-4 py-3 rounded-xl bg-[#FBF9F4] border border-[#E2DCCF] text-[#1C241E] text-base md:text-sm focus:ring-2 focus:ring-[#2D5A3F]/20 focus:border-[#2D5A3F] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2D5A3F]"
+                :class="[
+                  'w-full px-4 py-3 rounded-xl bg-[#FBF9F4] border text-[#1C241E] text-base md:text-sm focus:ring-2 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2D5A3F]',
+                  errors.name && touched.name
+                    ? 'border-[#8C433E] focus:ring-[#8C433E]/20 focus:border-[#8C433E]'
+                    : 'border-[#E2DCCF] focus:ring-[#2D5A3F]/20 focus:border-[#2D5A3F]'
+                ]"
               />
+              <span v-if="errors.name && touched.name" id="user-name-error" role="alert" class="text-[#8C433E] text-[11px] font-medium block">
+                {{ errors.name }}
+              </span>
             </div>
 
-            <div class="space-y-1.5">
-              <label for="user-email" class="block text-xs font-semibold text-[#1C241E]">Correo Institucional *</label>
-              <input 
-                id="user-email"
-                v-model="form.email"
-                required
-                type="email" 
-                placeholder="ej. bibliotecario@folium.pe"
-                class="w-full px-4 py-3 rounded-xl bg-[#FBF9F4] border border-[#E2DCCF] text-[#1C241E] text-base md:text-sm focus:ring-2 focus:ring-[#2D5A3F]/20 focus:border-[#2D5A3F] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2D5A3F]"
-              />
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+              <div class="space-y-1.5">
+                <label for="user-email" class="block text-xs font-semibold text-[#1C241E]">Correo Institucional *</label>
+                <input 
+                  id="user-email"
+                  v-model="form.email"
+                  @blur="touchField('email')"
+                  @input="touchField('email')"
+                  type="email"
+                  aria-required="true"
+                  :aria-invalid="!!(errors.email && touched.email)"
+                  :aria-describedby="errors.email && touched.email ? 'user-email-error' : undefined"
+                  placeholder="ej. bibliotecario@folium.pe"
+                  :class="[
+                    'w-full px-4 py-3 rounded-xl bg-[#FBF9F4] border text-[#1C241E] text-base md:text-sm focus:ring-2 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2D5A3F]',
+                    errors.email && touched.email
+                      ? 'border-[#8C433E] focus:ring-[#8C433E]/20 focus:border-[#8C433E]'
+                      : 'border-[#E2DCCF] focus:ring-[#2D5A3F]/20 focus:border-[#2D5A3F]'
+                  ]"
+                />
+                <span v-if="errors.email && touched.email" id="user-email-error" role="alert" class="text-[#8C433E] text-[11px] font-medium block">
+                  {{ errors.email }}
+                </span>
+              </div>
+
+              <div class="space-y-1.5">
+                <label for="user-dni" class="block text-xs font-semibold text-[#1C241E]">DNI / Documento</label>
+                <input
+                  id="user-dni"
+                  v-model="form.dni"
+                  @blur="touchField('dni')"
+                  @input="touchField('dni')"
+                  type="text"
+                  maxlength="20"
+                  :aria-invalid="!!(errors.dni && touched.dni)"
+                  :aria-describedby="errors.dni && touched.dni ? 'user-dni-error' : undefined"
+                  placeholder="Ej. 70889911"
+                  :class="[
+                    'w-full px-4 py-3 rounded-xl bg-[#FBF9F4] border text-[#1C241E] text-base md:text-sm font-mono focus:ring-2 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2D5A3F]',
+                    errors.dni && touched.dni
+                      ? 'border-[#8C433E] focus:ring-[#8C433E]/20 focus:border-[#8C433E]'
+                      : 'border-[#E2DCCF] focus:ring-[#2D5A3F]/20 focus:border-[#2D5A3F]'
+                  ]"
+                />
+                <span v-if="errors.dni && touched.dni" id="user-dni-error" role="alert" class="text-[#8C433E] text-[11px] font-medium block">
+                  {{ errors.dni }}
+                </span>
+              </div>
             </div>
 
             <div class="space-y-1.5">
@@ -320,11 +381,23 @@
               <input 
                 id="user-password"
                 v-model="form.password"
-                :required="!editingUser"
-                type="password" 
+                @blur="touchField('password')"
+                @input="touchField('password')"
+                type="password"
+                :aria-required="!editingUser"
+                :aria-invalid="!!(errors.password && touched.password)"
+                :aria-describedby="errors.password && touched.password ? 'user-password-error' : undefined"
                 placeholder="••••••••"
-                class="w-full px-4 py-3 rounded-xl bg-[#FBF9F4] border border-[#E2DCCF] text-[#1C241E] text-base md:text-sm focus:ring-2 focus:ring-[#2D5A3F]/20 focus:border-[#2D5A3F] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2D5A3F]"
+                :class="[
+                  'w-full px-4 py-3 rounded-xl bg-[#FBF9F4] border text-[#1C241E] text-base md:text-sm focus:ring-2 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2D5A3F]',
+                  errors.password && touched.password
+                    ? 'border-[#8C433E] focus:ring-[#8C433E]/20 focus:border-[#8C433E]'
+                    : 'border-[#E2DCCF] focus:ring-[#2D5A3F]/20 focus:border-[#2D5A3F]'
+                ]"
               />
+              <span v-if="errors.password && touched.password" id="user-password-error" role="alert" class="text-[#8C433E] text-[11px] font-medium block">
+                {{ errors.password }}
+              </span>
             </div>
 
             <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
@@ -334,7 +407,7 @@
                 <select 
                   id="user-role-select"
                   v-model="form.role_id"
-                  required
+                  @change="touchField('branch_id')"
                   :disabled="isEditingSelf"
                   :class="[
                     'w-full px-4 py-3 rounded-xl border text-[#1C241E] text-base md:text-sm focus:ring-2 focus:ring-[#2D5A3F]/20 focus:border-[#2D5A3F] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2D5A3F]',
@@ -359,10 +432,14 @@
                 <select 
                   id="user-branch-select"
                   v-model="form.branch_id"
-                  :required="isSelectedRoleLibrarian"
+                  @blur="touchField('branch_id')"
+                  @change="touchField('branch_id')"
+                  :aria-required="isSelectedRoleLibrarian"
+                  :aria-invalid="!!(errors.branch_id && touched.branch_id)"
+                  :aria-describedby="errors.branch_id && touched.branch_id ? 'user-branch-error' : undefined"
                   :class="[
                     'w-full px-4 py-3 rounded-xl bg-[#FBF9F4] border text-[#1C241E] text-base md:text-sm focus:ring-2 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2D5A3F]',
-                    isSelectedRoleLibrarian && !form.branch_id ? 'border-[#8C433E]' : 'border-[#E2DCCF] focus:ring-[#2D5A3F]/20 focus:border-[#2D5A3F]'
+                    errors.branch_id && touched.branch_id ? 'border-[#8C433E] focus:ring-[#8C433E]/20' : 'border-[#E2DCCF] focus:ring-[#2D5A3F]/20 focus:border-[#2D5A3F]'
                   ]"
                 >
                   <option :value="null">-- Seleccionar Sede --</option>
@@ -370,6 +447,9 @@
                     {{ branch.name }}
                   </option>
                 </select>
+                <span v-if="errors.branch_id && touched.branch_id" id="user-branch-error" role="alert" class="text-[#8C433E] text-[11px] font-medium block">
+                  {{ errors.branch_id }}
+                </span>
               </div>
             </div>
 
@@ -383,8 +463,8 @@
               </button>
               <button 
                 type="submit" 
-                :disabled="isSubmitting"
-                class="px-5 py-3 min-h-[48px] rounded-xl bg-[#2D5A3F] hover:bg-[#224430] text-[#F9F6F0] font-bold text-xs shadow-md transition-all flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2D5A3F]"
+                :disabled="isSubmitting || !isFormValid"
+                class="px-5 py-3 min-h-[48px] rounded-xl bg-[#2D5A3F] hover:bg-[#224430] text-[#F9F6F0] font-bold text-xs shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2D5A3F]"
               >
                 <span v-if="isSubmitting" class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
                 <span>{{ editingUser ? 'Guardar Cambios' : 'Registrar Usuario' }}</span>
@@ -411,7 +491,7 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue';
+import { ref, reactive, computed, onMounted } from 'vue';
 import { UserPlus, Pencil, Trash2, UserCheck, X } from 'lucide-vue-next';
 import { apiService } from '../services/api';
 import { useAuth } from '../composables/useAuth';
@@ -463,6 +543,68 @@ const isSelectedRoleLibrarian = computed(() => {
   return selected?.key === 'librarian';
 });
 
+const touched = reactive({
+  name: false,
+  email: false,
+  dni: false,
+  password: false,
+  branch_id: false
+});
+
+const touchField = (field) => {
+  touched[field] = true;
+};
+
+const resetTouched = () => {
+  touched.name = false;
+  touched.email = false;
+  touched.dni = false;
+  touched.password = false;
+  touched.branch_id = false;
+};
+
+const errors = computed(() => {
+  const errs = {};
+  const name = String(form.value.name || '').trim();
+  const email = String(form.value.email || '').trim();
+  const dni = String(form.value.dni || '').trim();
+  const password = String(form.value.password || '');
+
+  if (!name) {
+    errs.name = 'El nombre completo es obligatorio.';
+  } else if (name.length < 2) {
+    errs.name = 'El nombre debe tener al menos 2 caracteres.';
+  }
+
+  if (!email) {
+    errs.email = 'El correo institucional es obligatorio.';
+  } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+    errs.email = 'Ingresa un correo electrónico válido.';
+  }
+
+  if (dni && !/^[A-Za-z0-9-]{4,20}$/.test(dni)) {
+    errs.dni = 'El DNI debe tener entre 4 y 20 caracteres alfanuméricos.';
+  }
+
+  if (!editingUser.value) {
+    if (!password) {
+      errs.password = 'La contraseña provisoria es obligatoria.';
+    } else if (password.length < 6) {
+      errs.password = 'La contraseña debe tener al menos 6 caracteres.';
+    }
+  } else if (password && password.length < 6) {
+    errs.password = 'La nueva contraseña debe tener al menos 6 caracteres.';
+  }
+
+  if (isSelectedRoleLibrarian.value && !form.value.branch_id) {
+    errs.branch_id = 'Un Bibliotecario de Sede debe estar asignado obligatoriamente a una sede física.';
+  }
+
+  return errs;
+});
+
+const isFormValid = computed(() => Object.keys(errors.value).length === 0);
+
 const loadInitialData = async () => {
   isLoadingUsers.value = true;
   try {
@@ -484,6 +626,7 @@ const loadInitialData = async () => {
 const openCreateModal = () => {
   editingUser.value = null;
   validationError.value = '';
+  resetTouched();
   form.value = {
     name: '',
     email: '',
@@ -498,6 +641,7 @@ const openCreateModal = () => {
 const openEditModal = (user) => {
   editingUser.value = user;
   validationError.value = '';
+  resetTouched();
   form.value = {
     name: user.name,
     email: user.email,
@@ -513,14 +657,18 @@ const closeModal = () => {
   isModalOpen.value = false;
   editingUser.value = null;
   validationError.value = '';
+  resetTouched();
 };
 
 const saveUser = async () => {
+  touched.name = true;
+  touched.email = true;
+  touched.dni = true;
+  touched.password = true;
+  touched.branch_id = true;
   validationError.value = '';
 
-  // Mandatory branch restriction for desk librarian
-  if (isSelectedRoleLibrarian.value && !form.value.branch_id) {
-    validationError.value = 'Un Bibliotecario de Sede debe estar asignado obligatoriamente a una sede física.';
+  if (!isFormValid.value) {
     return;
   }
 
@@ -550,8 +698,11 @@ const saveUser = async () => {
     await loadInitialData();
     closeModal();
   } catch (err) {
-    validationError.value = 'No se pudo guardar el usuario. Verifica que el correo no esté duplicado.';
-    toast.error('Error al guardar datos de usuario.');
+    const firstFieldError = err?.data?.errors
+      ? Object.values(err.data.errors).flat()[0]
+      : null;
+    validationError.value = firstFieldError || err?.data?.message || 'No se pudo guardar el usuario. Verifica que el correo o DNI no estén duplicados.';
+    toast.error(validationError.value);
   } finally {
     isSubmitting.value = false;
   }
@@ -570,17 +721,18 @@ const requestDeleteUser = (user) => {
 const handleConfirmDelete = async () => {
   if (!userToDelete.value) return;
 
+  const target = userToDelete.value;
   isDeletingUser.value = true;
   try {
-    await apiService.deleteUser(userToDelete.value.id);
-    toast.success(`Credenciales de ${userToDelete.value.name} revocadas exitosamente.`);
-    isConfirmModalOpen.value = false;
-    userToDelete.value = null;
+    await apiService.deleteUser(target.id);
+    toast.success(`Credenciales de ${target.name} revocadas exitosamente.`);
     await loadInitialData();
   } catch (err) {
-    toast.error('Error al revocar el usuario.');
+    toast.error(err?.data?.message || 'Error al revocar el usuario.');
   } finally {
     isDeletingUser.value = false;
+    isConfirmModalOpen.value = false;
+    userToDelete.value = null;
   }
 };
 

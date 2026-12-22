@@ -90,6 +90,12 @@ class BranchControllerTest extends TestCase
         $updateRes->assertStatus(200)
             ->assertJsonPath('status', 'updated')
             ->assertJsonPath('data.name', 'Sede Arequipa Metropolitana');
+
+        $deleteRes = $this->deleteJson("/api/v1/branches/{$branchId}");
+        $deleteRes->assertStatus(200)
+            ->assertJsonPath('status', 'deleted');
+        $this->assertStringContainsString('Sede Arequipa Metropolitana', (string) $deleteRes->json('message'));
+        $this->assertStringNotContainsString("ID {$branchId}", (string) $deleteRes->json('message'));
     }
 
     #[Test]

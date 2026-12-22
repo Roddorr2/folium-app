@@ -197,12 +197,13 @@ class UserController extends Controller
         Gate::authorize('delete', $user);
 
         // Revoke Sanctum tokens
+        $userName = $user->name;
         $user->tokens()->delete();
         $user->delete();
 
         return response()->json([
             'status' => 'deleted',
-            'message' => "Credenciales del usuario ID {$id} revocadas y registro eliminado",
+            'message' => "Cuenta de \"{$userName}\" eliminada correctamente.",
         ]);
     }
 }

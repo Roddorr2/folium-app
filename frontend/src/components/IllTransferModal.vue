@@ -199,7 +199,7 @@ const barcodeDisplay = computed(() => {
   return props.item?.barcode 
     || props.itemData?.barcode 
     || props.targetData?.item?.barcode 
-    || 'FOL-83920-3';
+    || 'Sin código';
 });
 
 // Computed helper resolution for shelf location / signatura
@@ -207,7 +207,7 @@ const shelfLocationDisplay = computed(() => {
   return props.item?.shelfLocation 
     || props.itemData?.shelfLocation 
     || props.targetData?.item?.shelfLocation 
-    || 'BOT-M01 · Estante B-04';
+    || 'Sin asignar';
 });
 
 // Computed helper resolution for work title
@@ -215,7 +215,7 @@ const workTitleDisplay = computed(() => {
   return props.workData?.title 
     || props.targetData?.work?.title 
     || props.item?.title 
-    || 'Flora de la Real Expedición Botánica';
+    || 'Obra seleccionada';
 });
 
 // Computed helper resolution for manifestation format
@@ -223,7 +223,7 @@ const formatDisplay = computed(() => {
   return props.manifestationData?.format 
     || props.targetData?.manifestation?.format 
     || props.item?.format 
-    || 'Tapa Dura en Lino';
+    || 'Edición estándar';
 });
 
 // Resolved Origin Branch ID & Name

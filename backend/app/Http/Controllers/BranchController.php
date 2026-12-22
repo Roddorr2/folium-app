@@ -109,7 +109,7 @@ class BranchController extends Controller
 
         return response()->json([
             'status' => 'updated',
-            'message' => "Sede ID {$id} actualizada correctamente",
+            'message' => "Sede \"{$branch->name}\" actualizada correctamente.",
             'data' => (new BranchSummaryResource($branch))->resolve($request),
         ]);
     }
@@ -137,11 +137,12 @@ class BranchController extends Controller
             ], 422);
         }
 
+        $branchName = $branch->name;
         $branch->delete();
 
         return response()->json([
             'status' => 'deleted',
-            'message' => "Sede ID {$id} eliminada correctamente",
+            'message' => "Sede \"{$branchName}\" eliminada correctamente.",
         ]);
     }
 }
