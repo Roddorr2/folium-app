@@ -8,6 +8,7 @@ use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\ReservationController;
 use App\Http\Controllers\TransferController;
 use App\Http\Controllers\UserController;
+use App\Http\Controllers\WemiCatalogController;
 use App\Http\Controllers\WorkController;
 use Illuminate\Support\Facades\Route;
 
@@ -40,11 +41,24 @@ Route::prefix('v1')->group(function () {
         Route::get('/auth/me', [AuthController::class, 'me']);
         Route::post('/auth/logout', [AuthController::class, 'logout']);
 
-        // Works mutation routes
+        // Works & WEMI Sub-Entity mutation routes (RF1.1–RF1.4)
         Route::post('/works', [WorkController::class, 'store']);
         Route::put('/works/{id}', [WorkController::class, 'update']);
         Route::patch('/works/{id}', [WorkController::class, 'patch']);
         Route::delete('/works/{id}', [WorkController::class, 'destroy']);
+
+        Route::post('/works/{workId}/expressions', [WemiCatalogController::class, 'storeExpression']);
+        Route::put('/expressions/{id}', [WemiCatalogController::class, 'updateExpression']);
+        Route::delete('/expressions/{id}', [WemiCatalogController::class, 'destroyExpression']);
+
+        Route::post('/expressions/{expressionId}/manifestations', [WemiCatalogController::class, 'storeManifestation']);
+        Route::put('/manifestations/{id}', [WemiCatalogController::class, 'updateManifestation']);
+        Route::delete('/manifestations/{id}', [WemiCatalogController::class, 'destroyManifestation']);
+
+        Route::post('/manifestations/{manifestationId}/items', [WemiCatalogController::class, 'storeItem']);
+        Route::post('/manifestations/{manifestationId}/items/batch', [WemiCatalogController::class, 'batchStoreItems']);
+        Route::put('/items/{id}', [WemiCatalogController::class, 'updateItem']);
+        Route::delete('/items/{id}', [WemiCatalogController::class, 'destroyItem']);
 
         // Branches mutation routes
         Route::post('/branches', [BranchController::class, 'store']);

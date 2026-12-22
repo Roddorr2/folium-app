@@ -70,6 +70,14 @@
                   </div>
                 </td>
                 <td class="p-4 text-right space-x-1.5 whitespace-nowrap">
+                  <button
+                    @click="$emit('open-wemi-modal', work)"
+                    class="p-2.5 min-w-[44px] min-h-[44px] rounded-lg bg-[#E9F2EB] hover:bg-[#2D5A3F] text-[#2D5A3F] hover:text-[#F9F6F0] transition-colors border border-[#2D5A3F]/25 inline-flex items-center justify-center"
+                    :aria-label="'Gestionar ediciones y ejemplares de ' + work.title"
+                    title="Gestionar ediciones y ejemplares"
+                  >
+                    <Layers class="w-4 h-4" />
+                  </button>
                   <button 
                     @click="$emit('open-edit-modal', work)"
                     class="p-2.5 min-w-[44px] min-h-[44px] rounded-lg bg-[#EBE5D8] hover:bg-[#2D5A3F] text-[#1C241E] hover:text-[#F9F6F0] transition-colors border border-[#E3DAC9] inline-flex items-center justify-center"
@@ -156,6 +164,14 @@
             </div>
 
             <div class="pt-2 border-t border-[#E3DAC9] flex items-center justify-end gap-2">
+              <button
+                @click="$emit('open-wemi-modal', work)"
+                class="py-2.5 px-3 min-h-[44px] rounded-xl bg-[#E9F2EB] hover:bg-[#2D5A3F] text-[#2D5A3F] hover:text-[#F9F6F0] font-semibold text-xs transition-colors border border-[#2D5A3F]/25 flex items-center justify-center gap-1.5"
+                :aria-label="'Gestionar ediciones y ejemplares de ' + work.title"
+              >
+                <Layers class="w-4 h-4 shrink-0" />
+                <span>Ediciones</span>
+              </button>
               <button 
                 @click="$emit('open-edit-modal', work)"
                 class="flex-1 py-2.5 px-3 min-h-[44px] rounded-xl bg-[#EBE5D8] hover:bg-[#2D5A3F] text-[#1C241E] hover:text-[#F9F6F0] font-semibold text-xs transition-colors border border-[#E3DAC9] flex items-center justify-center gap-1.5"
@@ -339,7 +355,7 @@
 <script setup>
 import { ref, reactive, computed, watch, onMounted } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
-import { Plus, ArrowUpRight, ArrowDownLeft, Pencil, Trash2, BookOpen } from 'lucide-vue-next';
+import { Plus, ArrowUpRight, ArrowDownLeft, Pencil, Trash2, BookOpen, Layers } from 'lucide-vue-next';
 import StaffNavBar from '../components/StaffNavBar.vue';
 import BranchesManagementView from './BranchesManagementView.vue';
 import UsersManagementView from './UsersManagementView.vue';
@@ -354,7 +370,7 @@ const props = defineProps({
   isLoading: { type: Boolean, default: false }
 });
 
-const emit = defineEmits(['openNewWorkModal', 'open-edit-modal', 'delete-work', 'processLoan', 'processReturn', 'transfer-received']);
+const emit = defineEmits(['openNewWorkModal', 'open-edit-modal', 'open-wemi-modal', 'delete-work', 'processLoan', 'processReturn', 'transfer-received']);
 
 const route = useRoute();
 const router = useRouter();

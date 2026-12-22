@@ -1107,6 +1107,407 @@ paths:
         '404':
           description: Obra no encontrada
 
+  /works/{workId}/expressions:
+    post:
+      tags: [Catálogo WEMI]
+      summary: Registrar una nueva Expresión (idioma/revisión) para una Obra existente
+      operationId: createExpression
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: workId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [language_id]
+              properties:
+                language_id:
+                  type: integer
+                  example: 2
+                type:
+                  type: [string, "null"]
+                  example: Traducción al Inglés
+                revision_year:
+                  type: [integer, "null"]
+                  example: 2011
+                description:
+                  type: [string, "null"]
+                  example: Edición revisada y anotada
+      responses:
+        '201':
+          description: Expresión registrada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: created
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/ExpressionResource'
+        '403':
+          description: "Rol sin permisos de catalogación (requiere admin o cataloger)"
+        '404':
+          description: Obra no encontrada
+
+  /expressions/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+    put:
+      tags: [Catálogo WEMI]
+      summary: Actualizar una Expresión existente
+      operationId: updateExpression
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                language_id:
+                  type: integer
+                type:
+                  type: [string, "null"]
+                revision_year:
+                  type: [integer, "null"]
+                description:
+                  type: [string, "null"]
+      responses:
+        '200':
+          description: Expresión actualizada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: updated
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/ExpressionResource'
+        '403':
+          description: No autorizado
+        '404':
+          description: Expresión no encontrada
+    delete:
+      tags: [Catálogo WEMI]
+      summary: Eliminar una Expresión sin ejemplares en circulación activa
+      operationId: deleteExpression
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Expresión eliminada
+        '422':
+          description: Contiene ejemplares prestados, reservados o en tránsito
+
+  /expressions/{expressionId}/manifestations:
+    post:
+      tags: [Catálogo WEMI]
+      summary: Registrar una nueva Manifestación / Edición (ISBN, formato, editorial)
+      operationId: createManifestation
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: expressionId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [format]
+              properties:
+                format:
+                  type: string
+                  example: Rústica Bolsillo
+                isbn:
+                  type: [string, "null"]
+                  example: 978-84-376-0494-7
+                publisher:
+                  type: [string, "null"]
+                  example: Cátedra
+                publication_year:
+                  type: [integer, "null"]
+                  example: 2024
+      responses:
+        '201':
+          description: Edición registrada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: created
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/ManifestationResource'
+        '403':
+          description: No autorizado
+        '404':
+          description: Expresión no encontrada
+
+  /manifestations/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+    put:
+      tags: [Catálogo WEMI]
+      summary: Actualizar una Manifestación existente
+      operationId: updateManifestation
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                format:
+                  type: string
+                isbn:
+                  type: [string, "null"]
+                publisher:
+                  type: [string, "null"]
+                publication_year:
+                  type: [integer, "null"]
+      responses:
+        '200':
+          description: Edición actualizada
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: updated
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/ManifestationResource'
+        '403':
+          description: No autorizado
+        '404':
+          description: Edición no encontrada
+    delete:
+      tags: [Catálogo WEMI]
+      summary: Eliminar una Manifestación sin ejemplares en circulación activa
+      operationId: deleteManifestation
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Edición eliminada
+        '422':
+          description: Contiene ejemplares prestados, reservados o en tránsito
+
+  /manifestations/{manifestationId}/items:
+    post:
+      tags: [Catálogo WEMI]
+      summary: Registrar un ejemplar físico individual con sede obligatoria y código único
+      operationId: createItem
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: manifestationId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [branch_id]
+              properties:
+                branch_id:
+                  type: integer
+                  example: 1
+                barcode:
+                  type: [string, "null"]
+                  description: "Opcional. Si se omite, se genera automáticamente un código secuencial único (FOL-000001)."
+                  example: FOL-000001
+                shelf_location:
+                  type: [string, "null"]
+                  example: ESTANTE-A10
+                prefix:
+                  type: [string, "null"]
+                  example: FOL
+      responses:
+        '201':
+          description: Ejemplar registrado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: created
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/ItemResource'
+        '403':
+          description: No autorizado
+        '404':
+          description: Edición no encontrada
+        '422':
+          description: "Error de validación (sede faltante o código de barras duplicado)"
+
+  /manifestations/{manifestationId}/items/batch:
+    post:
+      tags: [Catálogo WEMI]
+      summary: Alta masiva de lote de ejemplares con códigos de barras secuenciales únicos (US2-02)
+      operationId: batchCreateItems
+      security:
+        - bearerAuth: []
+      parameters:
+        - name: manifestationId
+          in: path
+          required: true
+          schema:
+            type: integer
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [branch_id, quantity]
+              properties:
+                branch_id:
+                  type: integer
+                  example: 3
+                quantity:
+                  type: integer
+                  minimum: 1
+                  maximum: 50
+                  example: 10
+                shelf_location:
+                  type: [string, "null"]
+                  example: ESTANTE-C20
+                prefix:
+                  type: [string, "null"]
+                  example: FOL
+      responses:
+        '201':
+          description: Lote de ejemplares creado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: created
+                  message:
+                    type: string
+                  count:
+                    type: integer
+                    example: 10
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ItemResource'
+        '403':
+          description: No autorizado
+        '404':
+          description: Edición no encontrada
+        '422':
+          description: "Error de validación (sede faltante o cantidad fuera de rango 1-50)"
+
+  /items/{id}:
+    parameters:
+      - name: id
+        in: path
+        required: true
+        schema:
+          type: integer
+    put:
+      tags: [Catálogo WEMI]
+      summary: Actualizar ubicación, sede o código de barras de un ejemplar físico
+      operationId: updateItem
+      security:
+        - bearerAuth: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                barcode:
+                  type: string
+                shelf_location:
+                  type: [string, "null"]
+                branch_id:
+                  type: integer
+      responses:
+        '200':
+          description: Ejemplar actualizado
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: updated
+                  message:
+                    type: string
+                  data:
+                    $ref: '#/components/schemas/ItemResource'
+        '403':
+          description: No autorizado
+        '404':
+          description: Ejemplar no encontrado
+        '422':
+          description: "Error de validación o intento de mover ejemplar en circulación activa"
+    delete:
+      tags: [Catálogo WEMI]
+      summary: Eliminar un ejemplar físico que no se encuentre en circulación activa
+      operationId: deleteItem
+      security:
+        - bearerAuth: []
+      responses:
+        '200':
+          description: Ejemplar eliminado
+        '422':
+          description: No se puede eliminar un ejemplar prestado, reservado o en tránsito
+
   /branches:
     get:
       tags: [Sedes (Branches)]

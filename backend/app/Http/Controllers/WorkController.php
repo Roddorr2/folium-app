@@ -4,11 +4,11 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Domain\Services\BarcodeGenerator;
 use App\Http\Requests\WorkQueryRequest;
 use App\Http\Resources\WorkDetailResource;
 use App\Http\Resources\WorkSummaryResource;
 use App\Models\Author;
-use App\Models\Branch;
 use App\Models\Language;
 use App\Models\Subject;
 use App\Models\Work;
@@ -19,6 +19,10 @@ use Illuminate\Support\Facades\Gate;
 
 class WorkController extends Controller
 {
+    public function __construct(
+        private BarcodeGenerator $barcodeGenerator
+    ) {}
+
     /**
      * GET /api/v1/works - List lightweight work summaries with SQL-aggregated branch availability.
      */
@@ -165,8 +169,9 @@ class WorkController extends Controller
             'subjects.*' => 'string|max:255',
             'format' => 'nullable|string|max:150',
             'isbn' => 'nullable|string|max:50',
-            'branch_id' => 'nullable|integer|exists:branches,id',
-            'initialBranchId' => 'nullable|integer|exists:branches,id',
+            'branch_id' => 'required_without:initialBranchId|integer|exists:branches,id',
+            'initialBranchId' => 'required_without:branch_id|integer|exists:branches,id',
+            'barcode' => 'nullable|string|max:80|unique:items,barcode',
             'shelf_location' => 'nullable|string|max:100',
             'shelfLocation' => 'nullable|string|max:100',
         ]);
@@ -233,22 +238,20 @@ class WorkController extends Controller
                 'publication_year' => (int) ($nestedManif['publicationYear'] ?? date('Y')),
             ]);
 
-            $branchId = (int) (
-                $validated['branch_id']
-                ?? $validated['initialBranchId']
-                ?? ($nestedItem['branchId'] ?? null)
-                ?? Branch::value('id')
-                ?? 1
-            );
+            $branchId = (int) ($validated['branch_id'] ?? $validated['initialBranchId']);
 
             $shelfLocation = $validated['shelf_location']
                 ?? $validated['shelfLocation']
                 ?? ($nestedItem['shelfLocation'] ?? 'ESTANTE-A01');
 
+            $barcode = isset($validated['barcode']) && trim((string) $validated['barcode']) !== ''
+                ? trim((string) $validated['barcode'])
+                : $this->barcodeGenerator->generateSingle();
+
             $manifestation->items()->create([
                 'home_branch_id' => $branchId,
                 'current_branch_id' => $branchId,
-                'barcode' => 'FOL-'.rand(10000, 99999),
+                'barcode' => $barcode,
                 'shelf_location' => $shelfLocation,
                 'status' => 'available',
             ]);
