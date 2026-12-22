@@ -116,8 +116,13 @@ class WorkController extends Controller
             }
         }
 
+        $activeInTransitCount = (int) DB::table('items')->where('status', 'in_transit')->count();
+
         return response()->json([
             'status' => 'success',
+            'meta' => [
+                'activeInTransitCount' => $activeInTransitCount,
+            ],
             'data' => WorkSummaryResource::collection($works)->resolve($request),
         ]);
     }
@@ -330,7 +335,7 @@ class WorkController extends Controller
 
         return response()->json([
             'status' => 'updated',
-            'message' => "Obra ID {$id} actualizada correctamente",
+            'message' => "Obra \"{$updatedWork->title}\" actualizada correctamente.",
             'data' => (new WorkDetailResource($updatedWork))->resolve($request),
         ]);
     }
@@ -357,11 +362,12 @@ class WorkController extends Controller
 
         Gate::authorize('delete', $work);
 
+        $workTitle = $work->title;
         $work->delete();
 
         return response()->json([
             'status' => 'deleted',
-            'message' => "Obra ID {$id} eliminada correctamente de la base de datos",
+            'message' => "Obra \"{$workTitle}\" eliminada correctamente del catálogo.",
         ]);
     }
 

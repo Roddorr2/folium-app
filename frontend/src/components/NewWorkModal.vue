@@ -8,7 +8,6 @@
       aria-modal="true"
       aria-labelledby="new-work-modal-title"
       tabindex="-1"
-      @click.self="$emit('close')"
     >
       <!-- Bottom Sheet on Mobile (< md) / Centered Modal on Desktop (>= md) -->
       <div class="bg-[#F9F6F0] rounded-t-2xl md:rounded-2xl rounded-b-none md:rounded-b-2xl max-w-2xl w-full max-h-[90dvh] md:max-h-[85vh] flex flex-col border-t-2 md:border border-[#E3DAC9] shadow-paper-lg overflow-hidden animate-in slide-in-from-bottom-6 md:slide-in-from-bottom-0 md:zoom-in-95 duration-200 motion-reduce:animate-none">
@@ -132,6 +131,18 @@
                   </option>
                 </select>
               </div>
+            </div>
+
+            <!-- Subjects Field -->
+            <div class="space-y-1.5">
+              <label for="new-work-subjects-input" class="block font-semibold text-xs text-[#1C241E] font-sans">Materias / Temáticas (separadas por coma)</label>
+              <input
+                id="new-work-subjects-input"
+                v-model="form.subjectsInput"
+                type="text"
+                placeholder="Ej. Historia Andina, Crónicas Coloniales"
+                class="w-full p-3 rounded-lg bg-[#FBF9F4] border border-[#E2DCCF] focus:ring-2 focus:ring-[#2D5A3F]/20 focus:border-[#2D5A3F] focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2D5A3F] text-base md:text-xs font-sans text-[#1C241E] transition-all"
+              />
             </div>
 
             <!-- Synopsis / Abstract Textarea -->
@@ -297,11 +308,12 @@ const form = ref({
   author: '',
   dewey: '',
   originalLanguage: 'Español',
+  subjectsInput: '',
   abstract: '',
   format: 'Tapa Dura en Lino',
-  isbn: '978-612-4000-01-9',
+  isbn: '',
   initialBranchId: 1,
-  shelfLocation: 'BOT-NUEVOS · Estante A-01'
+  shelfLocation: ''
 });
 
 const touched = reactive({
@@ -346,11 +358,11 @@ const fetchLanguages = async () => {
     if (response && response.data) {
       availableLanguages.value = response.data;
       if (response.data.length > 0 && !form.value.originalLanguage) {
-        form.value.originalLanguage = response.data[0].native_name;
+        form.value.originalLanguage = response.data[0].nativeName || response.data[0].name;
       }
     }
-  } catch (error) {
-    console.error('Error al obtener idiomas de la base de datos:', error);
+  } catch {
+    availableLanguages.value = [];
   }
 };
 
@@ -398,50 +410,28 @@ const handleSubmit = () => {
 
   if (!isFormValid.value) return;
 
-  const targetBranch = availableBranches.value.find(b => b.id === form.value.initialBranchId) || availableBranches.value[0] || { id: 1, name: 'Sede Lima Central' };
+  const targetBranch = availableBranches.value.find(b => b.id === form.value.initialBranchId) || availableBranches.value[0] || { id: 1 };
+  const parsedAuthors = form.value.author
+    .split(',')
+    .map(a => a.trim())
+    .filter(Boolean);
+  const parsedSubjects = form.value.subjectsInput
+    .split(',')
+    .map(s => s.trim())
+    .filter(Boolean);
 
   const newWorkData = {
-    id: Date.now(),
     title: form.value.title.trim(),
-    author: form.value.author.trim(),
-    authors: [form.value.author.trim()],
-    dewey: form.value.dewey.trim() || '580.0 GENERAL',
-    originalLanguage: form.value.originalLanguage,
+    author: parsedAuthors.join(', '),
+    authors: parsedAuthors,
+    subjects: parsedSubjects.length > 0 ? parsedSubjects : ['Catálogo General'],
+    dewey: form.value.dewey.trim() || null,
+    original_language: form.value.originalLanguage,
     abstract: form.value.abstract.trim(),
-    subjects: ['Nuevas Adquisiciones', 'Catálogo Abierto'],
-    yearRange: '2026',
-    expressions: [
-      {
-        id: Date.now() + 1,
-        title: 'Primera Expresión Catalogada',
-        type: 'Texto Impreso',
-        language: form.value.originalLanguage,
-        revisionYear: 2026,
-        description: 'Texto integro en edición estándar de catálogo.',
-        manifestations: [
-          {
-            id: Date.now() + 2,
-            format: form.value.format,
-            isbn: form.value.isbn.trim(),
-            publisher: 'Editorial Folium SIGB',
-            publicationYear: 2026,
-            dimensions: '24 x 17 cm, 350 pp.',
-            notes: 'Catalogación reciente',
-            items: [
-              {
-                id: Date.now() + 3,
-                barcode: `FOL-${Math.floor(10000 + Math.random() * 90000)}`,
-                branchId: targetBranch.id,
-                branchName: targetBranch.name,
-                shelfLocation: form.value.shelfLocation.trim(),
-                status: 'Disponible',
-                condition: 'Ejemplar nuevo'
-              }
-            ]
-          }
-        ]
-      }
-    ]
+    format: form.value.format,
+    isbn: form.value.isbn.trim() || null,
+    branch_id: Number(targetBranch.id),
+    shelf_location: form.value.shelfLocation.trim() || null
   };
 
   emit('create-work', newWorkData);
@@ -450,7 +440,11 @@ const handleSubmit = () => {
   // Reset form
   form.value.title = '';
   form.value.author = '';
+  form.value.dewey = '';
+  form.value.subjectsInput = '';
   form.value.abstract = '';
+  form.value.isbn = '';
+  form.value.shelfLocation = '';
   touched.title = false;
   touched.author = false;
   touched.abstract = false;

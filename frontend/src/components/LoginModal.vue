@@ -8,7 +8,6 @@
       aria-modal="true"
       aria-labelledby="login-modal-title"
       tabindex="-1"
-      @click.self="$emit('close')"
     >
       <div class="paper-card w-full max-w-md rounded-t-3xl md:rounded-2xl rounded-b-none md:rounded-b-2xl p-6 sm:p-8 border-t md:border border-[#E3DAC9] shadow-2xl relative space-y-6 animate-in slide-in-from-bottom-full md:slide-in-from-bottom-0 md:zoom-in-95 duration-300 ease-out max-h-[90dvh] md:max-h-[85vh] flex flex-col overflow-y-auto">
         <!-- Drag Handle for Mobile Bottom Sheet -->
@@ -110,6 +109,7 @@
 <script setup>
 import { ref, reactive, computed } from 'vue';
 import { Lock, X } from 'lucide-vue-next';
+import { apiService } from '../services/api';
 import { useFocusTrap } from '../composables/useFocusTrap';
 
 const props = defineProps({
@@ -162,29 +162,16 @@ const handleSubmit = async () => {
   errorMessage.value = '';
 
   try {
-    const apiBaseUrl = import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000/api/v1';
-    const response = await fetch(`${apiBaseUrl}/auth/login`, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json'
-      },
-      body: JSON.stringify({
-        email: email.value.trim(),
-        password: password.value
-      })
+    const data = await apiService.login({
+      email: email.value.trim(),
+      password: password.value
     });
 
-    const data = await response.json();
-
-    if (!response.ok) {
-      throw new Error(data.message || 'Credenciales incorrectas');
-    }
-
+    password.value = '';
     emit('login-success', data);
     emit('close');
   } catch (err) {
-    errorMessage.value = 'Credenciales no válidas. Verifica el usuario e intenta de nuevo.';
+    errorMessage.value = err?.data?.message || 'Credenciales no válidas. Verifica el usuario e intenta de nuevo.';
   } finally {
     isSubmitting.value = false;
   }

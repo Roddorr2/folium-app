@@ -10,7 +10,7 @@
       </h2>
 
       <p class="text-[#3C4A40] text-sm sm:text-base md:text-lg max-w-2xl mx-auto leading-relaxed mt-3 sm:mt-4 font-sans">
-        Consulta volúmenes, ediciones históricas y ejemplares disponibles para préstamo en sala o traslado intersede entre nuestras cuatro sucursales.
+        Consulta volúmenes, ediciones históricas y ejemplares disponibles para préstamo en sala o traslado intersede entre nuestras {{ branches.length || 4 }} sucursales.
       </p>
     </section>
 
@@ -21,7 +21,7 @@
       :total-manifestations="totalManifestationsCount"
       :total-items="totalItemsCount"
       :total-branches="branches.length"
-      :active-ill-transfers="illTransfers.length"
+      :in-transit-count="activeInTransitCount"
     />
 
     <!-- Lithographic Ornamental Divider -->
@@ -184,6 +184,7 @@ const props = defineProps({
   selectedStatus: { type: String, default: 'all' },
   activeSubjects: { type: Array, default: () => [] },
   illTransfers: { type: Array, default: () => [] },
+  activeInTransitCount: { type: Number, default: 0 },
   userReservations: { type: Array, default: () => [] },
   isLoading: { type: Boolean, default: false }
 });

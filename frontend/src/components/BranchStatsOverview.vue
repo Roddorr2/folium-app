@@ -106,6 +106,6 @@ const props = defineProps({
 const titlesValue = computed(() => props.titlesCount ?? props.totalWorks ?? 0);
 const editionsValue = computed(() => props.editionsCount ?? props.totalManifestations ?? 0);
 const totalItemsValue = computed(() => props.totalItemsCount ?? props.totalItems ?? 0);
-const branchesValue = computed(() => props.branchesCount ?? props.totalBranches ?? 4);
+const branchesValue = computed(() => props.branchesCount ?? props.totalBranches ?? 0);
 const inTransitValue = computed(() => props.inTransitCount ?? props.activeIllTransfers ?? 0);
 </script>

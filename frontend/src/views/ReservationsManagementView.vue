@@ -307,12 +307,10 @@ const confirmCancel = async () => {
     await apiService.cancelReservation(target.id);
     toast.add({
       title: "Reserva Cancelada",
-      message: `La reserva RES-#${target.id} fue cancelada correctamente.`,
+      message: `La reserva de "${target.work?.title || "la obra seleccionada"}" fue cancelada correctamente.`,
       type: "info",
       tag: "Reservas",
     });
-    isCancelModalOpen.value = false;
-    cancelTarget.value = null;
     await loadReservations();
     emit("reservation-updated");
   } catch (err) {
@@ -327,6 +325,8 @@ const confirmCancel = async () => {
     });
   } finally {
     cancellingId.value = null;
+    isCancelModalOpen.value = false;
+    cancelTarget.value = null;
   }
 };
 

@@ -98,6 +98,15 @@
                 >
                   <Pencil class="w-4 h-4" />
                 </button>
+                <button
+                  type="button"
+                  @click="requestDeleteBranch(branch)"
+                  class="p-2.5 min-w-[44px] min-h-[44px] rounded-xl bg-[#F9EDED] hover:bg-[#8C433E] text-[#8C433E] hover:text-[#F9F6F0] transition-colors border border-[#8C433E]/20 inline-flex items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8C433E]"
+                  title="Eliminar sede"
+                  :aria-label="'Eliminar sede ' + branch.name"
+                >
+                  <Trash2 class="w-4 h-4" />
+                </button>
               </td>
             </tr>
           </template>
@@ -171,14 +180,23 @@
             </span>
           </div>
 
-          <div class="pt-2">
+          <div class="pt-2 flex items-center gap-2">
             <button 
               type="button"
               @click="openEditModal(branch)"
-              class="w-full py-2.5 min-h-[44px] rounded-xl bg-[#EBE5D8] hover:bg-[#2D5A3F] text-[#1C241E] hover:text-[#F9F6F0] font-semibold text-xs transition-colors border border-[#E3DAC9] flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2D5A3F]"
+              class="flex-1 py-2.5 min-h-[44px] rounded-xl bg-[#EBE5D8] hover:bg-[#2D5A3F] text-[#1C241E] hover:text-[#F9F6F0] font-semibold text-xs transition-colors border border-[#E3DAC9] flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2D5A3F]"
             >
               <Pencil class="w-4 h-4" />
-              <span>Editar Metadatos de Sede</span>
+              <span>Editar Sede</span>
+            </button>
+            <button
+              type="button"
+              @click="requestDeleteBranch(branch)"
+              :aria-label="'Eliminar sede ' + branch.name"
+              class="py-2.5 px-3.5 min-h-[44px] rounded-xl bg-[#F9EDED] hover:bg-[#8C433E] text-[#8C433E] hover:text-[#F9F6F0] font-semibold text-xs transition-colors border border-[#8C433E]/20 flex items-center justify-center gap-1.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8C433E]"
+            >
+              <Trash2 class="w-4 h-4" />
+              <span>Eliminar</span>
             </button>
           </div>
         </div>
@@ -202,7 +220,6 @@
         aria-modal="true"
         aria-labelledby="branch-modal-title"
         tabindex="-1"
-        @click.self="closeModal"
       >
         <div class="paper-card w-full max-w-lg rounded-t-3xl md:rounded-2xl rounded-b-none md:rounded-b-2xl p-6 sm:p-8 border-t md:border border-[#E3DAC9] shadow-2xl relative space-y-5 max-h-[90dvh] md:max-h-[85vh] flex flex-col overflow-y-auto">
           <!-- Mobile Drag Handle -->
@@ -228,18 +245,35 @@
             </button>
           </div>
 
-          <!-- Form -->
+          <!-- Form Error Alert -->
+          <div v-if="formError" role="alert" class="p-3 rounded-xl bg-[#F9EDED] border border-[#8C433E]/30 text-xs text-[#8C433E] font-semibold">
+            {{ formError }}
+          </div>
+
+          <!-- Form with RF7.1 Reactive Validation -->
           <form novalidate @submit.prevent="saveBranch" class="space-y-4 font-sans">
             <div class="space-y-1.5">
               <label for="branch-name" class="block text-xs font-semibold text-[#1C241E]">Nombre de la Sede *</label>
               <input 
                 id="branch-name"
                 v-model="form.name"
-                required
-                type="text" 
+                @blur="touchField('name')"
+                @input="touchField('name')"
+                type="text"
+                aria-required="true"
+                :aria-invalid="!!(errors.name && touched.name)"
+                :aria-describedby="errors.name && touched.name ? 'branch-name-error' : undefined"
                 placeholder="Ej. Sede Lima Central — Biblioteca Nacional"
-                class="w-full px-4 py-3 rounded-xl bg-[#FBF9F4] border border-[#E2DCCF] text-[#1C241E] text-base md:text-sm focus:ring-2 focus:ring-[#2D5A3F]/20 focus:border-[#2D5A3F] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2D5A3F]"
+                :class="[
+                  'w-full px-4 py-3 rounded-xl bg-[#FBF9F4] border text-[#1C241E] text-base md:text-sm focus:ring-2 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2D5A3F]',
+                  errors.name && touched.name
+                    ? 'border-[#8C433E] focus:ring-[#8C433E]/20 focus:border-[#8C433E]'
+                    : 'border-[#E2DCCF] focus:ring-[#2D5A3F]/20 focus:border-[#2D5A3F]'
+                ]"
               />
+              <span v-if="errors.name && touched.name" id="branch-name-error" role="alert" class="text-[#8C433E] text-[11px] font-medium block">
+                {{ errors.name }}
+              </span>
             </div>
 
             <div class="space-y-1.5">
@@ -247,10 +281,22 @@
               <input 
                 id="branch-city"
                 v-model="form.city"
-                type="text" 
+                @blur="touchField('city')"
+                @input="touchField('city')"
+                type="text"
+                :aria-invalid="!!(errors.city && touched.city)"
+                :aria-describedby="errors.city && touched.city ? 'branch-city-error' : undefined"
                 placeholder="Ej. Lima, Miraflores, Arequipa"
-                class="w-full px-4 py-3 rounded-xl bg-[#FBF9F4] border border-[#E2DCCF] text-[#1C241E] text-base md:text-sm focus:ring-2 focus:ring-[#2D5A3F]/20 focus:border-[#2D5A3F] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2D5A3F]"
+                :class="[
+                  'w-full px-4 py-3 rounded-xl bg-[#FBF9F4] border text-[#1C241E] text-base md:text-sm focus:ring-2 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2D5A3F]',
+                  errors.city && touched.city
+                    ? 'border-[#8C433E] focus:ring-[#8C433E]/20 focus:border-[#8C433E]'
+                    : 'border-[#E2DCCF] focus:ring-[#2D5A3F]/20 focus:border-[#2D5A3F]'
+                ]"
               />
+              <span v-if="errors.city && touched.city" id="branch-city-error" role="alert" class="text-[#8C433E] text-[11px] font-medium block">
+                {{ errors.city }}
+              </span>
             </div>
 
             <div class="space-y-1.5">
@@ -258,10 +304,22 @@
               <input 
                 id="branch-address"
                 v-model="form.address"
-                type="text" 
+                @blur="touchField('address')"
+                @input="touchField('address')"
+                type="text"
+                :aria-invalid="!!(errors.address && touched.address)"
+                :aria-describedby="errors.address && touched.address ? 'branch-address-error' : undefined"
                 placeholder="Ej. Av. Abancay cdra. 4 s/n"
-                class="w-full px-4 py-3 rounded-xl bg-[#FBF9F4] border border-[#E2DCCF] text-[#1C241E] text-base md:text-sm focus:ring-2 focus:ring-[#2D5A3F]/20 focus:border-[#2D5A3F] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2D5A3F]"
+                :class="[
+                  'w-full px-4 py-3 rounded-xl bg-[#FBF9F4] border text-[#1C241E] text-base md:text-sm focus:ring-2 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2D5A3F]',
+                  errors.address && touched.address
+                    ? 'border-[#8C433E] focus:ring-[#8C433E]/20 focus:border-[#8C433E]'
+                    : 'border-[#E2DCCF] focus:ring-[#2D5A3F]/20 focus:border-[#2D5A3F]'
+                ]"
               />
+              <span v-if="errors.address && touched.address" id="branch-address-error" role="alert" class="text-[#8C433E] text-[11px] font-medium block">
+                {{ errors.address }}
+              </span>
             </div>
 
             <div class="space-y-1.5">
@@ -269,10 +327,22 @@
               <input 
                 id="branch-phone"
                 v-model="form.phone"
-                type="text" 
+                @blur="touchField('phone')"
+                @input="touchField('phone')"
+                type="text"
+                :aria-invalid="!!(errors.phone && touched.phone)"
+                :aria-describedby="errors.phone && touched.phone ? 'branch-phone-error' : undefined"
                 placeholder="Ej. (01) 514-6000"
-                class="w-full px-4 py-3 rounded-xl bg-[#FBF9F4] border border-[#E2DCCF] text-[#1C241E] text-base md:text-sm focus:ring-2 focus:ring-[#2D5A3F]/20 focus:border-[#2D5A3F] outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2D5A3F]"
+                :class="[
+                  'w-full px-4 py-3 rounded-xl bg-[#FBF9F4] border text-[#1C241E] text-base md:text-sm focus:ring-2 outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2D5A3F]',
+                  errors.phone && touched.phone
+                    ? 'border-[#8C433E] focus:ring-[#8C433E]/20 focus:border-[#8C433E]'
+                    : 'border-[#E2DCCF] focus:ring-[#2D5A3F]/20 focus:border-[#2D5A3F]'
+                ]"
               />
+              <span v-if="errors.phone && touched.phone" id="branch-phone-error" role="alert" class="text-[#8C433E] text-[11px] font-medium block">
+                {{ errors.phone }}
+              </span>
             </div>
 
             <div class="pt-4 border-t border-[#E3DAC9] flex items-center justify-end gap-3 sticky bottom-0 bg-[#FAF7F0] p-2">
@@ -285,8 +355,8 @@
               </button>
               <button 
                 type="submit" 
-                :disabled="isSubmitting"
-                class="px-5 py-3 min-h-[48px] rounded-xl bg-[#2D5A3F] hover:bg-[#224430] text-[#F9F6F0] font-bold text-xs shadow-md transition-all flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2D5A3F]"
+                :disabled="isSubmitting || !isFormValid"
+                class="px-5 py-3 min-h-[48px] rounded-xl bg-[#2D5A3F] hover:bg-[#224430] text-[#F9F6F0] font-bold text-xs shadow-md transition-all flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2D5A3F]"
               >
                 <span v-if="isSubmitting" class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
                 <span>{{ editingBranch ? 'Guardar Cambios' : 'Registrar Sede' }}</span>
@@ -296,20 +366,42 @@
         </div>
       </div>
     </Teleport>
+
+    <!-- Confirm Modal for Branch Deletion (RF5.5 / US6-02) -->
+    <ConfirmModal
+      :is-open="isDeleteModalOpen"
+      title="¿Eliminar sede bibliotecaria?"
+      :message="`Se eliminará permanentemente '${branchToDelete?.name || 'esta sede'}'. Solo se pueden eliminar sedes sin ejemplares asignados.`"
+      confirm-label="Eliminar Sede"
+      cancel-label="Cancelar"
+      :is-destructive="true"
+      :is-submitting="isDeletingBranch"
+      @confirm="confirmDeleteBranch"
+      @cancel="closeDeleteModal"
+    />
   </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted } from 'vue';
-import { Plus, Pencil, Building2, MapPin, X } from 'lucide-vue-next';
+import { ref, reactive, computed, onMounted } from 'vue';
+import { Plus, Pencil, Trash2, Building2, MapPin, X } from 'lucide-vue-next';
 import { apiService } from '../services/api';
 import { useFocusTrap } from '../composables/useFocusTrap';
+import { useToast } from '../composables/useToast';
+import ConfirmModal from '../components/ConfirmModal.vue';
+
+const toast = useToast();
 
 const branches = ref([]);
 const isModalOpen = ref(false);
 const editingBranch = ref(null);
 const isSubmitting = ref(false);
 const isLoadingBranches = ref(true);
+const formError = ref('');
+
+const isDeleteModalOpen = ref(false);
+const branchToDelete = ref(null);
+const isDeletingBranch = ref(false);
 
 const modalRef = ref(null);
 useFocusTrap(modalRef, computed(() => isModalOpen.value), () => closeModal());
@@ -321,6 +413,56 @@ const form = ref({
   phone: ''
 });
 
+const touched = reactive({
+  name: false,
+  city: false,
+  address: false,
+  phone: false
+});
+
+const touchField = (field) => {
+  touched[field] = true;
+};
+
+const resetTouched = () => {
+  touched.name = false;
+  touched.city = false;
+  touched.address = false;
+  touched.phone = false;
+};
+
+const errors = computed(() => {
+  const errs = {};
+  const name = String(form.value.name || '').trim();
+  const city = String(form.value.city || '').trim();
+  const address = String(form.value.address || '').trim();
+  const phone = String(form.value.phone || '').trim();
+
+  if (!name) {
+    errs.name = 'El nombre de la sede es obligatorio.';
+  } else if (name.length < 3) {
+    errs.name = 'El nombre de la sede debe tener al menos 3 caracteres.';
+  } else if (name.length > 150) {
+    errs.name = 'El nombre de la sede no puede superar los 150 caracteres.';
+  }
+
+  if (city.length > 100) {
+    errs.city = 'La ciudad no puede superar los 100 caracteres.';
+  }
+
+  if (address.length > 255) {
+    errs.address = 'La dirección no puede superar los 255 caracteres.';
+  }
+
+  if (phone && !/^[0-9+\-()\s]{6,30}$/.test(phone)) {
+    errs.phone = 'Ingresa un teléfono válido (6 a 30 dígitos o símbolos telefónicos).';
+  }
+
+  return errs;
+});
+
+const isFormValid = computed(() => Object.keys(errors.value).length === 0);
+
 const loadBranches = async () => {
   isLoadingBranches.value = true;
   try {
@@ -328,6 +470,7 @@ const loadBranches = async () => {
     branches.value = res.data || [];
   } catch (err) {
     branches.value = [];
+    toast.error(err?.data?.message || 'No se pudieron cargar las sedes bibliotecarias.');
   } finally {
     isLoadingBranches.value = false;
   }
@@ -335,42 +478,95 @@ const loadBranches = async () => {
 
 const openCreateModal = () => {
   editingBranch.value = null;
+  formError.value = '';
   form.value = { name: '', city: '', address: '', phone: '' };
+  resetTouched();
   isModalOpen.value = true;
 };
 
 const openEditModal = (branch) => {
   editingBranch.value = branch;
+  formError.value = '';
   form.value = {
-    name: branch.name,
+    name: branch.name || '',
     city: branch.city || '',
     address: branch.address || '',
     phone: branch.phone || ''
   };
+  resetTouched();
   isModalOpen.value = true;
 };
 
 const closeModal = () => {
   isModalOpen.value = false;
   editingBranch.value = null;
+  formError.value = '';
+  resetTouched();
 };
 
 const saveBranch = async () => {
-  if (!form.value.name.trim()) return;
+  touched.name = true;
+  touched.city = true;
+  touched.address = true;
+  touched.phone = true;
+  formError.value = '';
+
+  if (!isFormValid.value) return;
   isSubmitting.value = true;
+
+  const payload = {
+    name: form.value.name.trim(),
+    city: form.value.city.trim() || null,
+    address: form.value.address.trim() || null,
+    phone: form.value.phone.trim() || null
+  };
 
   try {
     if (editingBranch.value) {
-      await apiService.updateBranch(editingBranch.value.id, form.value);
+      await apiService.updateBranch(editingBranch.value.id, payload);
+      toast.success(`Sede "${payload.name}" actualizada correctamente.`);
     } else {
-      await apiService.createBranch(form.value);
+      await apiService.createBranch(payload);
+      toast.success(`Sede "${payload.name}" registrada en la red.`);
     }
     await loadBranches();
     closeModal();
   } catch (err) {
-    // Error handling
+    const validationMsg = err?.data?.errors
+      ? Object.values(err.data.errors).flat()[0]
+      : null;
+    formError.value = validationMsg || err?.data?.message || 'No fue posible guardar los datos de la sede.';
+    toast.error(formError.value);
   } finally {
     isSubmitting.value = false;
+  }
+};
+
+const requestDeleteBranch = (branch) => {
+  branchToDelete.value = branch;
+  isDeleteModalOpen.value = true;
+};
+
+const closeDeleteModal = () => {
+  if (isDeletingBranch.value) return;
+  isDeleteModalOpen.value = false;
+  branchToDelete.value = null;
+};
+
+const confirmDeleteBranch = async () => {
+  if (!branchToDelete.value) return;
+  const target = branchToDelete.value;
+  isDeletingBranch.value = true;
+  try {
+    await apiService.deleteBranch(target.id);
+    toast.success(`Sede "${target.name}" eliminada correctamente.`);
+    await loadBranches();
+  } catch (err) {
+    toast.error(err?.data?.message || 'No se pudo eliminar la sede porque tiene ejemplares asignados.');
+  } finally {
+    isDeletingBranch.value = false;
+    isDeleteModalOpen.value = false;
+    branchToDelete.value = null;
   }
 };
 
