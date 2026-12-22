@@ -45,6 +45,25 @@ async function request(endpoint, options = {}) {
 
 export const apiService = {
   /**
+   * POST /auth/login - Authenticate user and receive Sanctum bearer token (RF3.1)
+   */
+  async login(credentials) {
+    return request('/auth/login', {
+      method: 'POST',
+      body: credentials,
+    });
+  },
+
+  /**
+   * POST /auth/logout - Revoke active Sanctum bearer tokens on server (RF3.1)
+   */
+  async logout() {
+    return request('/auth/logout', {
+      method: 'POST',
+    });
+  },
+
+  /**
    * GET /works - Retrieve catalog works from backend database
    */
   async getWorks(params = {}) {

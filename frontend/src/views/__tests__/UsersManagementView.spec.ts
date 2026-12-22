@@ -100,4 +100,46 @@ describe('UsersManagementView - Self-Action Prevention', () => {
     expect(otherDeleteBtn.classes()).not.toContain('opacity-30');
     expect(otherDeleteBtn.classes()).not.toContain('pointer-events-none');
   });
+
+  it('shows suspension badge, includes DNI input, and validates fields reactively (RF7.1)', async () => {
+    const suspendedUser = {
+      ...otherUser,
+      id: 3,
+      name: 'Lector Suspendido',
+      email: 'suspended@folium.org',
+      dni: '77889900',
+      isSuspended: true
+    };
+    vi.mocked(apiService.getUsers).mockResolvedValue({
+      status: 'success',
+      data: [currentAdmin, suspendedUser]
+    } as any);
+
+    const wrapper = mount(UsersManagementView, {
+      global: {
+        stubs: {
+          Teleport: true,
+          RouterLink: { template: '<a><slot /></a>' }
+        }
+      }
+    });
+    await flushPromises();
+
+    expect(wrapper.text()).toContain('Suspendido');
+    expect(wrapper.text()).toContain('77889900');
+
+    // Open Create User modal and check DNI input + reactive validation
+    await wrapper.find('button[aria-label="Registrar nuevo usuario o personal"]').trigger('click');
+    await flushPromises();
+
+    expect(wrapper.find('#user-dni').exists()).toBe(true);
+
+    const emailInput = wrapper.find('#user-email');
+    await emailInput.setValue('correo-invalido');
+    await emailInput.trigger('blur');
+    await flushPromises();
+
+    expect(wrapper.text()).toContain('Ingresa un correo electrónico válido.');
+    expect(apiService.createUser).not.toHaveBeenCalled();
+  });
 });

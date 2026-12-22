@@ -32,6 +32,7 @@ class WorkControllerTest extends TestCase
             ->assertJsonPath('status', 'success')
             ->assertJsonStructure([
                 'status',
+                'meta' => ['activeInTransitCount'],
                 'data' => [
                     '*' => [
                         'id',
