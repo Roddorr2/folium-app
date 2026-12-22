@@ -28,7 +28,7 @@
                 Editar Obra
               </h3>
               <p class="text-xs text-[#4A584E] font-sans font-medium mt-0.5">
-                Modificar registro de catálogo #{{ work?.id }}
+                Modificar metadatos bibliográficos de la obra
               </p>
             </div>
           </div>
@@ -133,6 +133,18 @@
               </div>
             </div>
 
+            <!-- Subjects Field -->
+            <div class="space-y-1.5">
+              <label for="edit-work-subjects-input" class="block font-semibold text-xs text-[#1C241E] font-sans">Materias / Temáticas (separadas por coma)</label>
+              <input
+                id="edit-work-subjects-input"
+                v-model="form.subjectsInput"
+                type="text"
+                placeholder="Ej. Realismo Mágico, Literatura Latinoamericana"
+                class="w-full p-3 rounded-lg bg-[#FBF9F4] border border-[#E2DCCF] focus:ring-2 focus:ring-[#2D5A3F]/20 focus:border-[#2D5A3F] focus:outline-none text-base md:text-xs font-sans text-[#1C241E] transition-all"
+              />
+            </div>
+
             <!-- Synopsis / Abstract Textarea -->
             <div class="space-y-1.5">
               <label for="edit-work-abstract-input" class="block font-semibold text-xs text-[#1C241E] font-sans">Sinopsis / Resumen *</label>
@@ -213,6 +225,7 @@ const form = ref({
   author: '',
   dewey: '',
   originalLanguage: 'Español',
+  subjectsInput: '',
   abstract: ''
 });
 
@@ -264,6 +277,10 @@ watch(() => props.work, (newWork) => {
     form.value.author = newWork.author || '';
     form.value.dewey = newWork.dewey || '';
     form.value.originalLanguage = newWork.originalLanguage || 'Español';
+    const subjects = Array.isArray(newWork.subjects)
+      ? newWork.subjects.map(s => (typeof s === 'string' ? s : s?.name)).filter(Boolean)
+      : [];
+    form.value.subjectsInput = subjects.join(', ');
     form.value.abstract = newWork.abstract || '';
     touched.title = false;
     touched.author = false;
@@ -282,6 +299,11 @@ const handleSubmit = () => {
 
   if (!isFormValid.value) return;
 
+  const parsedSubjects = form.value.subjectsInput
+    .split(',')
+    .map(s => s.trim())
+    .filter(Boolean);
+
   emit('update-work', {
     id: props.work.id,
     updatedData: {
@@ -289,6 +311,7 @@ const handleSubmit = () => {
       author: form.value.author.trim(),
       dewey: form.value.dewey.trim(),
       original_language: form.value.originalLanguage,
+      subjects: parsedSubjects.length > 0 ? parsedSubjects : undefined,
       abstract: form.value.abstract.trim()
     }
   });

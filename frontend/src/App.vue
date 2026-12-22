@@ -51,6 +51,7 @@
         :is-loading="isLoadingWorks"
         @openNewWorkModal="handleOpenNewWorkModal"
         @open-edit-modal="handleOpenEditModal"
+        @open-wemi-modal="handleOpenWemiModal"
         @delete-work="handleDeleteWork"
         @processLoan="handleProcessLoan"
         @processReturn="handleProcessReturn"
@@ -115,6 +116,16 @@
       @update-work="handleUpdateWork"
     />
 
+    <!-- WEMI Sub-Entity & Batch Items Manager Modal (Cataloger / Admin Only) -->
+    <WorkWemiManagerModal
+      v-if="canManageCatalog"
+      :is-open="isWemiManagerOpen"
+      :work="managingWemiWork"
+      :branches="branches"
+      @close="isWemiManagerOpen = false"
+      @catalog-updated="loadWorksFromApi"
+    />
+
     <!-- Paper Toast Notifications -->
     <PaperToast />
   </div>
@@ -133,6 +144,7 @@ import WemiWorkDetailModal from './components/WemiWorkDetailModal.vue';
 import IllTransferModal from './components/IllTransferModal.vue';
 import NewWorkModal from './components/NewWorkModal.vue';
 import EditWorkModal from './components/EditWorkModal.vue';
+import WorkWemiManagerModal from './components/WorkWemiManagerModal.vue';
 import PaperToast from './components/PaperToast.vue';
 
 import { useRouter, useRoute } from 'vue-router';
@@ -196,6 +208,8 @@ const illTargetData = ref(null);
 const isNewWorkModalOpen = ref(false);
 const isEditWorkModalOpen = ref(false);
 const editingWork = ref(null);
+const isWemiManagerOpen = ref(false);
+const managingWemiWork = ref(null);
 
 const addToast = (opts) => {
   toast.add(opts);
@@ -729,6 +743,20 @@ const handleCreateNewWork = async (newWorkData) => {
   } finally {
     isNewWorkModalOpen.value = false;
   }
+};
+
+const handleOpenWemiModal = (work) => {
+  if (!canManageCatalog.value) {
+    addToast({
+      title: 'Acceso Denegado',
+      message: 'Solo personal de catalogación o administración puede gestionar ediciones y ejemplares.',
+      type: 'error',
+      tag: 'Seguridad'
+    });
+    return;
+  }
+  managingWemiWork.value = work;
+  isWemiManagerOpen.value = true;
 };
 
 const handleOpenEditModal = async (work) => {
