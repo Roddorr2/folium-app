@@ -25,8 +25,8 @@
       </button>
     </div>
 
-    <!-- Desktop View: Table (hidden md:block) -->
-    <div class="hidden md:block paper-card rounded-2xl overflow-hidden border border-[#E3DAC9] shadow-sm">
+    <!-- Desktop View: Table (hidden lg:block) -->
+    <div class="hidden lg:block paper-card rounded-2xl overflow-hidden border border-[#E3DAC9] shadow-sm">
       <table class="w-full text-left border-collapse">
         <thead>
           <tr class="border-b border-[#E3DAC9] bg-[#EBE5D8]/70 text-xs font-semibold text-[#4A584E] uppercase tracking-wider">
@@ -78,13 +78,13 @@
                 <span class="text-[11px] text-[#6E7B72]">{{ branch.address || 'Sin dirección registrada' }}</span>
               </td>
               <td class="p-4 whitespace-nowrap">
-                <div class="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-semibold bg-[#E9F2EB] text-[#2D5A3F] border border-[#2D5A3F]/20 whitespace-nowrap shadow-xs">
-                  <span class="w-1.5 h-1.5 rounded-full bg-[#2D5A3F] shrink-0"></span>
-                  <span>{{ branch.itemsCount ?? 0 }} ejemplares</span>
-                </div>
+                <span class="badge bg-[#E9F2EB] text-[#2D5A3F] border-[#2D5A3F]/20">
+                  <span class="badge-dot" aria-hidden="true"></span>
+                  <span>{{ branch.itemsCount ?? 0 }} {{ (branch.itemsCount ?? 0) === 1 ? 'ejemplar' : 'ejemplares' }}</span>
+                </span>
               </td>
               <td class="p-4 text-center whitespace-nowrap">
-                <span class="px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#E9F2EB] text-[#2D5A3F] border border-[#2D5A3F]/20">
+                <span class="badge bg-[#E9F2EB] text-[#2D5A3F] border-[#2D5A3F]/20">
                   Activa
                 </span>
               </td>
@@ -123,8 +123,8 @@
       </table>
     </div>
 
-    <!-- Mobile-First Table-to-Card Stacked List (block md:hidden) -->
-    <div class="block md:hidden space-y-3">
+    <!-- Mobile/Tablet Table-to-Card Stacked List (block lg:hidden) -->
+    <div class="block lg:hidden space-y-3">
       <!-- Skeleton Loading Cards -->
       <template v-if="isLoadingBranches">
         <div 
@@ -158,7 +158,7 @@
             <span class="font-mono text-xs font-bold text-[#2D5A3F] bg-[#E9F2EB] px-2.5 py-0.5 rounded-md border border-[#2D5A3F]/20">
               FOL-{{ branch.id }}
             </span>
-            <span class="px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-[#E9F2EB] text-[#2D5A3F] border border-[#2D5A3F]/20">
+            <span class="badge bg-[#E9F2EB] text-[#2D5A3F] border-[#2D5A3F]/20">
               Activa
             </span>
           </div>
@@ -175,8 +175,9 @@
 
           <div class="flex items-center justify-between text-xs pt-2 border-t border-[#E3DAC9]">
             <span class="text-[#6E7B72] font-medium">Ejemplares custodiados:</span>
-            <span class="font-bold text-[#2D5A3F] bg-[#EBE5D8] px-2.5 py-1 rounded-lg">
-              {{ branch.itemsCount ?? 0 }} vols.
+            <span class="badge bg-[#E9F2EB] text-[#2D5A3F] border-[#2D5A3F]/20">
+              <span class="badge-dot" aria-hidden="true"></span>
+              <span>{{ branch.itemsCount ?? 0 }} {{ (branch.itemsCount ?? 0) === 1 ? 'ejemplar' : 'ejemplares' }}</span>
             </span>
           </div>
 

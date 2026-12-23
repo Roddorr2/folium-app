@@ -1,6 +1,6 @@
 <template>
-  <header class="sticky top-0 z-40 w-full bg-[#FAF7F0]/95 backdrop-blur-md border-b border-[#E8E1D1] px-2.5 sm:px-6 py-2 sm:py-3 shadow-xs font-sans">
-    <div class="max-w-7xl mx-auto flex items-center justify-between gap-1.5 sm:gap-4">
+  <header class="sticky top-0 z-40 w-full bg-[#FAF7F0]/95 backdrop-blur-md border-b border-[#E8E1D1] py-2 sm:py-3 shadow-xs font-sans">
+    <div class="app-container flex items-center justify-between gap-1.5 sm:gap-4">
       
       <!-- Zona Izquierda: Marca -->
       <div class="flex items-center gap-1.5 sm:gap-3 shrink-0">
@@ -25,7 +25,7 @@
       </div>
 
       <!-- Zona Central: Toggle de Portales (Lectores / Personal) - Solo para roles de personal -->
-      <div v-if="currentUser && canAccessStaff" class="hidden md:flex items-center justify-center flex-1">
+      <div v-if="currentUser && canAccessStaff" class="hidden lg:flex items-center justify-center flex-1">
         <nav 
           aria-label="Navegación principal de portales" 
           class="inline-flex items-center justify-center gap-0.5 bg-[#EAE4D7]/80 p-0.5 rounded-lg border border-[#E2DAC8] text-xs font-medium shrink-0"
@@ -58,16 +58,16 @@
       <!-- Zona Derecha: Contexto y Sesión -->
       <div class="flex items-center gap-1 sm:gap-3 shrink-0 min-w-0">
         <!-- Selector de Sucursal (Compacto y responsivo con ancho inteligente) -->
-        <div class="flex items-center bg-[#FAF7F0] rounded-lg border border-[#E2DAC8] px-1.5 sm:px-2.5 py-1 sm:py-1.5 text-xs text-[#1C241E] shadow-xs max-w-[100px] xs:max-w-[125px] sm:max-w-none shrink-0">
+        <div class="flex items-center bg-[#FAF7F0] rounded-lg border border-[#E2DAC8] px-1.5 sm:px-2.5 py-1 sm:py-1.5 text-xs text-[#1C241E] shadow-xs max-w-[100px] xs:max-w-[125px] sm:max-w-[180px] lg:max-w-[210px] min-w-0">
           <MapPin class="w-3.5 h-3.5 text-[#2D5A3F] mr-1 sm:mr-1.5 shrink-0 stroke-[1.5]" />
           <div class="flex flex-col min-w-0">
-            <label for="header-branch-select" class="hidden sm:block text-[8px] uppercase tracking-wider text-[#7D8D81] font-semibold leading-tight">Sucursal</label>
+            <label for="header-branch-select" class="hidden lg:block text-[8px] uppercase tracking-wider text-[#7D8D81] font-semibold leading-tight">Sucursal</label>
             <select 
               id="header-branch-select"
               :value="currentBranchId" 
               @change="$emit('change-branch', Number($event.target.value))"
               aria-label="Sucursal habitual de preferencia"
-              class="bg-transparent font-semibold text-[#1C241E] focus:outline-none cursor-pointer text-[10px] sm:text-xs truncate max-w-[65px] xs:max-w-[85px] sm:max-w-none pr-0.5"
+              class="bg-transparent font-semibold text-[#1C241E] focus:outline-none cursor-pointer text-[10px] sm:text-xs truncate max-w-[65px] xs:max-w-[85px] sm:max-w-[140px] lg:max-w-[170px] pr-0.5"
             >
               <option v-for="branch in branches" :key="branch.id" :value="branch.id" class="bg-[#F9F6F0] text-[#1C241E]">
                 {{ branch.name }}
@@ -150,7 +150,7 @@
             :title="currentUser.name + ' (' + formattedUserRole + ')'"
           >
             <UserCheck class="w-3.5 h-3.5 sm:w-4 sm:h-4 shrink-0" />
-            <span class="text-xs font-semibold hidden md:inline whitespace-nowrap">
+            <span class="text-xs font-semibold hidden xl:inline whitespace-nowrap max-w-[140px] truncate">
               {{ userShortLabel }}
             </span>
           </div>
@@ -164,7 +164,7 @@
             title="Cerrar sesión de personal"
           >
             <LogOut class="w-3.5 h-3.5 shrink-0" />
-            <span>Salir</span>
+            <span class="hidden lg:inline">Salir</span>
           </button>
         </div>
 
@@ -183,7 +183,7 @@
     </div>
 
     <!-- Mobile Sub-bar: Solo si la pantalla es < md y el usuario tiene rol de personal -->
-    <div v-if="currentUser && canAccessStaff" class="flex md:hidden justify-center pt-2 pb-0.5 border-t border-[#E8E1D1]/60 mt-2">
+    <div v-if="currentUser && canAccessStaff" class="app-container flex lg:hidden justify-center pt-2 pb-0.5 border-t border-[#E8E1D1]/60 mt-2">
       <nav 
         aria-label="Navegación móvil de portales" 
         class="inline-flex items-center justify-center gap-0.5 bg-[#EAE4D7]/80 p-0.5 rounded-lg border border-[#E2DAC8] text-xs font-medium w-full max-w-xs"

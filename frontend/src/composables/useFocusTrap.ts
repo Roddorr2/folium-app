@@ -2,12 +2,40 @@ import { watch, onUnmounted, nextTick, type Ref } from 'vue';
 
 const FOCUSABLE_SELECTOR = 'button:not([disabled]), [href], input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
+// Shared, ref-counted body scroll lock so stacked modals don't unlock the page early.
+let scrollLockCount = 0;
+let savedOverflow = '';
+let savedPaddingRight = '';
+
+const lockBodyScroll = (): void => {
+  if (typeof document === 'undefined') return;
+  if (scrollLockCount === 0) {
+    const { body, documentElement } = document;
+    const scrollbarWidth = window.innerWidth - documentElement.clientWidth;
+    savedOverflow = body.style.overflow;
+    savedPaddingRight = body.style.paddingRight;
+    body.style.overflow = 'hidden';
+    if (scrollbarWidth > 0) body.style.paddingRight = `${scrollbarWidth}px`;
+  }
+  scrollLockCount++;
+};
+
+const unlockBodyScroll = (): void => {
+  if (typeof document === 'undefined' || scrollLockCount === 0) return;
+  scrollLockCount--;
+  if (scrollLockCount === 0) {
+    document.body.style.overflow = savedOverflow;
+    document.body.style.paddingRight = savedPaddingRight;
+  }
+};
+
 export function useFocusTrap(
   containerRef: Ref<HTMLElement | null>,
   isOpen: Ref<boolean>,
   onClose?: () => void
 ) {
   let previouslyFocusedElement: HTMLElement | null = null;
+  let hasScrollLock = false;
 
   const getFocusableElements = (): HTMLElement[] => {
     if (!containerRef.value) return [];
@@ -54,6 +82,10 @@ export function useFocusTrap(
   const activateTrap = async (): Promise<void> => {
     previouslyFocusedElement = document.activeElement as HTMLElement | null;
     window.addEventListener('keydown', handleKeyDown);
+    if (!hasScrollLock) {
+      lockBodyScroll();
+      hasScrollLock = true;
+    }
 
     await nextTick();
 
@@ -69,6 +101,10 @@ export function useFocusTrap(
 
   const deactivateTrap = (): void => {
     window.removeEventListener('keydown', handleKeyDown);
+    if (hasScrollLock) {
+      unlockBodyScroll();
+      hasScrollLock = false;
+    }
 
     if (previouslyFocusedElement && typeof previouslyFocusedElement.focus === 'function') {
       try {
