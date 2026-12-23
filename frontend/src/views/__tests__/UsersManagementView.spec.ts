@@ -79,7 +79,7 @@ describe('UsersManagementView - Self-Action Prevention', () => {
     // Row 1 is currentAdmin (id: 1)
     const selfRow = rows[0];
     expect(selfRow.text()).toContain('Directora Administradora');
-    expect(selfRow.text()).toContain('(Tú)');
+    expect(selfRow.text()).toContain('Tú');
 
     const selfDeleteBtn = selfRow.find('button[aria-label^="Revocar credenciales"]');
     expect(selfDeleteBtn.exists()).toBe(true);

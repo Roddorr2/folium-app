@@ -45,7 +45,7 @@
         </div>
 
         <!-- Form Content with Reactive Validation -->
-        <form novalidate @submit.prevent="handleSubmit" class="p-4 sm:p-6 overflow-y-auto space-y-6 text-xs text-[#1C241E] font-sans flex-1">
+        <form id="new-work-form" novalidate @submit.prevent="handleSubmit" class="p-4 sm:p-6 overflow-y-auto overscroll-contain space-y-6 text-xs text-[#1C241E] font-sans flex-1 min-h-0">
           <!-- Work Section -->
           <div class="space-y-4 bg-[#F3EFE6] p-4 sm:p-5 rounded-xl border border-[#E3DAC9]">
             <h4 class="font-semibold text-xs uppercase tracking-wider text-[#2D5A3F] font-sans flex items-center gap-2">
@@ -159,7 +159,7 @@
                 :aria-describedby="errors.abstract && touched.abstract ? 'new-work-abstract-error' : undefined"
                 placeholder="Descripción detallada del contenido intelectual de la obra..."
                 :class="[
-                  'w-full p-3 rounded-lg bg-[#FBF9F4] border text-base md:text-xs font-sans text-[#1C241E] leading-relaxed min-h-[90px] resize-y transition-all focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2D5A3F]',
+                  'w-full p-3 rounded-lg bg-[#FBF9F4] border text-base md:text-xs font-sans text-[#1C241E] leading-relaxed min-h-[90px] max-h-[40dvh] resize-none [field-sizing:content] transition-all focus:outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2D5A3F]',
                   errors.abstract && touched.abstract 
                     ? 'border-[#8C433E] focus:ring-2 focus:ring-[#8C433E]/20' 
                     : 'border-[#E2DCCF] focus:ring-2 focus:ring-[#2D5A3F]/20 focus:border-[#2D5A3F]'
@@ -253,31 +253,33 @@
             </div>
           </div>
 
-          <!-- Sticky Footer Actions inside Form Anchored in Thumb Zone -->
-          <div class="pt-4 border-t border-[#E3DAC9] bg-[#F9F6F0]/95 backdrop-blur-sm sticky bottom-0 z-20 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3">
-            <span class="text-[11px] text-[#7D8D81] font-medium hidden sm:inline">
-              * Campos requeridos para la catalogación
-            </span>
-            <div class="flex items-center gap-3 w-full sm:w-auto">
-              <button 
-                type="button"
-                @click="$emit('close')"
-                class="flex-1 sm:flex-none px-4 py-3 min-h-[44px] rounded-xl text-[#4A584E] hover:bg-[#EAE4D7] font-sans font-medium text-xs transition-all flex items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2D5A3F]"
-              >
-                Cancelar
-              </button>
-              <button 
-                type="submit" 
-                :disabled="!isFormValid || isSubmitting"
-                class="flex-1 sm:flex-none px-6 py-3 min-h-[44px] rounded-xl bg-[#2D5A3F] hover:bg-[#224430] text-[#F9F6F0] font-sans font-semibold text-xs transition-all shadow-sm flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2D5A3F]"
-              >
-                <span v-if="isSubmitting" class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
-                <Plus v-else class="w-4 h-4" />
-                <span>{{ isSubmitting ? 'Guardando...' : 'Guardar en Catálogo' }}</span>
-              </button>
-            </div>
-          </div>
         </form>
+
+        <!-- Footer Actions (outside the scroll area, always visible) -->
+        <div class="px-4 sm:px-6 py-3 sm:py-4 border-t border-[#E3DAC9] bg-[#F3EFE6] shrink-0 flex flex-col-reverse sm:flex-row items-stretch sm:items-center justify-between gap-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+          <span class="text-[11px] text-[#7D8D81] font-medium hidden sm:inline">
+            * Campos requeridos para la catalogación
+          </span>
+          <div class="flex items-center gap-3 w-full sm:w-auto">
+            <button 
+              type="button"
+              @click="$emit('close')"
+              class="flex-1 sm:flex-none px-4 py-3 min-h-[44px] rounded-xl text-[#4A584E] hover:bg-[#EAE4D7] font-sans font-medium text-xs transition-all flex items-center justify-center focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2D5A3F]"
+            >
+              Cancelar
+            </button>
+            <button 
+              type="submit" 
+              form="new-work-form"
+              :disabled="!isFormValid || isSubmitting"
+              class="flex-1 sm:flex-none px-6 py-3 min-h-[44px] rounded-xl bg-[#2D5A3F] hover:bg-[#224430] text-[#F9F6F0] font-sans font-semibold text-xs transition-all shadow-sm flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2D5A3F]"
+            >
+              <span v-if="isSubmitting" class="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
+              <Plus v-else class="w-4 h-4" />
+              <span>{{ isSubmitting ? 'Guardando...' : 'Guardar en Catálogo' }}</span>
+            </button>
+          </div>
+        </div>
       </div>
     </div>
   </Teleport>

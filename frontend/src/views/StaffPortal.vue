@@ -16,8 +16,8 @@
         </button>
       </div>
 
-      <!-- Desktop View: Table (hidden md:block) -->
-      <div class="hidden md:block paper-card rounded-xl overflow-hidden border border-[#E3DAC9]">
+      <!-- Desktop View: Table (hidden lg:block) -->
+      <div class="hidden lg:block paper-card rounded-xl overflow-hidden border border-[#E3DAC9]">
         <table class="w-full text-left border-collapse">
           <thead>
             <tr class="border-b border-[#E3DAC9] bg-[#EBE5D8]/60 text-xs font-semibold text-[#4A584E] uppercase tracking-wider">
@@ -110,8 +110,8 @@
         </table>
       </div>
 
-      <!-- Mobile View: Table-to-Card Morphing (block md:hidden) -->
-      <div class="block md:hidden space-y-3">
+      <!-- Mobile/Tablet View: Table-to-Card Morphing (block lg:hidden) -->
+      <div class="block lg:hidden space-y-3">
         <!-- Skeleton Cards when Loading -->
         <template v-if="isLoading">
           <div 
