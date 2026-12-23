@@ -25,8 +25,8 @@
       </button>
     </div>
 
-    <!-- Desktop View: Table (hidden md:block) -->
-    <div class="hidden md:block paper-card rounded-2xl overflow-hidden border border-[#E3DAC9] shadow-sm">
+    <!-- Desktop View: Table (hidden lg:block) -->
+    <div class="hidden lg:block paper-card rounded-2xl overflow-hidden border border-[#E3DAC9] shadow-sm">
       <table class="w-full text-left border-collapse">
         <thead>
           <tr class="border-b border-[#E3DAC9] bg-[#EBE5D8]/70 text-xs font-semibold text-[#4A584E] uppercase tracking-wider">
@@ -79,18 +79,8 @@
                   <div>
                     <div class="flex items-center gap-2 flex-wrap">
                       <span class="font-bold font-serif text-sm block text-[#1C241E]">{{ user.name }}</span>
-                      <span 
-                        v-if="isCurrentUser(user.id)" 
-                        class="px-2 py-0.5 rounded-md bg-[#E9F2EB] text-[#2D5A3F] text-[10px] font-bold border border-[#2D5A3F]/20 uppercase tracking-wider"
-                      >
-                        (Tú)
-                      </span>
-                      <span
-                        v-if="user.isSuspended"
-                        class="px-2 py-0.5 rounded-md bg-[#F9EDED] text-[#8C433E] text-[10px] font-bold border border-[#8C433E]/30 uppercase tracking-wider"
-                      >
-                        Suspendido
-                      </span>
+                      <span v-if="isCurrentUser(user.id)" class="badge badge-sm bg-[#E9F2EB] text-[#2D5A3F] border-[#2D5A3F]/20 uppercase tracking-wider">Tú</span>
+                      <span v-if="user.isSuspended" class="badge badge-sm bg-[#F9EDED] text-[#8C433E] border-[#8C433E]/30 uppercase tracking-wider">Suspendido</span>
                     </div>
                     <span v-if="user.dni" class="text-[11px] text-[#6E7B72]">DNI: {{ user.dni }}</span>
                   </div>
@@ -98,8 +88,13 @@
               </td>
               <td class="p-4 font-mono text-[#2D5A3F] text-xs">{{ user.email }}</td>
               <td class="p-4">
-                <span :class="getBadgeClassByVariant(user.role?.badgeVariant)" class="px-3 py-1 rounded-full text-[11px] font-semibold">
-                  {{ user.role?.displayName || user.role?.key || 'Lector' }}
+                <span
+                  :class="getBadgeClassByVariant(user.role?.badgeVariant)"
+                  class="badge max-w-[200px]"
+                  :title="user.role?.displayName || user.role?.key || 'Lector'"
+                >
+                  <span class="badge-dot" aria-hidden="true"></span>
+                  <span class="truncate">{{ user.role?.displayName || user.role?.key || 'Lector' }}</span>
                 </span>
               </td>
               <td class="p-4 text-[#4A584E]">
@@ -107,7 +102,7 @@
                 <span v-else-if="user.role?.key === 'librarian'" class="text-[#8C433E] font-bold text-[11px]">Sede Requerida</span>
                 <span v-else class="text-[#7D8D81] italic">Nivel Central / Red</span>
               </td>
-              <td class="p-4 text-right space-x-2">
+              <td class="p-4 text-right whitespace-nowrap space-x-2">
                 <button 
                   type="button"
                   @click="openEditModal(user)"
@@ -149,8 +144,8 @@
       </table>
     </div>
 
-    <!-- Mobile-First Table-to-Card Stacked List (block md:hidden) -->
-    <div class="block md:hidden space-y-3">
+    <!-- Mobile/Tablet Table-to-Card Stacked List (block lg:hidden) -->
+    <div class="block lg:hidden space-y-3">
       <!-- Skeleton Loading Cards -->
       <template v-if="isLoadingUsers">
         <div 
@@ -191,26 +186,21 @@
               <div class="min-w-0 flex-1">
                 <div class="flex items-center gap-1.5 flex-wrap">
                   <h4 class="font-serif font-bold text-sm text-[#1C241E] leading-snug break-words">{{ user.name }}</h4>
-                  <span 
-                    v-if="isCurrentUser(user.id)" 
-                    class="px-1.5 py-0.5 rounded bg-[#E9F2EB] text-[#2D5A3F] text-[10px] font-bold border border-[#2D5A3F]/20 uppercase tracking-wider shrink-0"
-                  >
-                    (Tú)
-                  </span>
-                  <span
-                    v-if="user.isSuspended"
-                    class="px-1.5 py-0.5 rounded bg-[#F9EDED] text-[#8C433E] text-[10px] font-bold border border-[#8C433E]/30 uppercase tracking-wider shrink-0"
-                  >
-                    Suspendido
-                  </span>
+                  <span v-if="isCurrentUser(user.id)" class="badge badge-sm bg-[#E9F2EB] text-[#2D5A3F] border-[#2D5A3F]/20 uppercase tracking-wider">Tú</span>
+                  <span v-if="user.isSuspended" class="badge badge-sm bg-[#F9EDED] text-[#8C433E] border-[#8C433E]/30 uppercase tracking-wider">Suspendido</span>
                 </div>
                 <span class="font-mono text-[11px] text-[#2D5A3F] block truncate mt-0.5" :title="user.email">{{ user.email }}</span>
                 <span v-if="user.dni" class="text-[10px] text-[#6E7B72] block mt-0.5">DNI: {{ user.dni }}</span>
               </div>
             </div>
 
-            <span :class="getBadgeClassByVariant(user.role?.badgeVariant)" class="px-2 sm:px-2.5 py-0.5 rounded-full text-[10px] font-semibold shrink-0 whitespace-nowrap self-start mt-0.5">
-              {{ user.role?.displayName || user.role?.key || 'Lector' }}
+            <span
+              :class="getBadgeClassByVariant(user.role?.badgeVariant)"
+              class="badge max-w-[45%] self-start mt-0.5"
+              :title="user.role?.displayName || user.role?.key || 'Lector'"
+            >
+              <span class="badge-dot" aria-hidden="true"></span>
+              <span class="truncate">{{ user.role?.displayName || user.role?.key || 'Lector' }}</span>
             </span>
           </div>
 

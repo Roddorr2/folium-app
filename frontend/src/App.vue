@@ -18,7 +18,7 @@
     />
 
     <!-- Main Container -->
-    <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8">
+    <main class="flex-1 app-container py-8">
       <!-- Portal 1: Vista de Clientes / Lectores -->
       <ReaderPortal 
         v-if="activePortal === 'reader'"
@@ -64,7 +64,7 @@
 
     <!-- Footer -->
     <footer class="border-t border-[#E3DAC9] bg-[#F3EFE6] py-6 mt-12">
-      <div class="max-w-7xl mx-auto px-4 text-center text-xs text-[#4A584E]">
+      <div class="app-container text-center text-xs text-[#4A584E]">
         Folium &copy; {{ new Date().getFullYear() }} — Sistema Integrado de Gestión Bibliotecaria Red Multi-Sede.
       </div>
     </footer>
