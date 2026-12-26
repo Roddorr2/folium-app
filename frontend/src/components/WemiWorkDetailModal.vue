@@ -20,27 +20,36 @@
 
         <!-- Opaque Header with Parchment Contrast -->
         <div class="p-4 sm:p-6 pb-4 border-b border-folium-border flex items-start justify-between gap-4 bg-folium-parchment shrink-0">
-          <div class="space-y-2">
-            <!-- Classification Badge & Discrete Reference Tag -->
-            <div class="flex flex-wrap items-center gap-2 sm:gap-3">
-              <span class="px-3 py-1 rounded-md text-xs font-mono font-bold bg-folium-terracotta-subtle text-folium-terracotta-deep border border-folium-terracotta-light/60 shadow-2xs">
-                {{ work.dewey ? `CDD ${work.dewey}` : `CDD #${work.id}` }}
-              </span>
-              <span class="px-2.5 py-1 rounded-md text-xs font-mono font-semibold bg-folium-canvas text-folium-sage border border-folium-border-subtle">
-                Ref. #{{ work.id }}
-              </span>
+          <div class="flex items-start gap-4 min-w-0">
+            <BookCover
+              :title="work.title"
+              :author="work.author"
+              :isbn="primaryIsbn"
+              size="lg"
+              class="hidden sm:block"
+            />
+            <div class="space-y-2 min-w-0">
+              <!-- Classification Badge & Discrete Reference Tag -->
+              <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                <span class="px-3 py-1 rounded-md text-xs font-mono font-bold bg-folium-terracotta-subtle text-folium-terracotta-deep border border-folium-terracotta-light/60 shadow-2xs">
+                  {{ work.dewey ? `CDD ${work.dewey}` : `CDD #${work.id}` }}
+                </span>
+                <span class="px-2.5 py-1 rounded-md text-xs font-mono font-semibold bg-folium-canvas text-folium-sage border border-folium-border-subtle">
+                  Ref. #{{ work.id }}
+                </span>
+              </div>
+
+              <!-- Work Title -->
+              <h2 :id="'wemi-work-detail-title-' + (work?.id || 'modal')" class="text-xl sm:text-2xl md:text-3xl font-bold font-serif text-folium-ink leading-snug">
+                {{ work.title }}
+              </h2>
+
+              <!-- Author Attribution -->
+              <p class="text-xs text-folium-sage font-medium">
+                por <span class="text-folium-ink font-bold">{{ work.author }}</span>
+                <span v-if="authorDetails" class="ml-1 text-folium-sage">({{ authorDetails }})</span>
+              </p>
             </div>
-
-            <!-- Work Title -->
-            <h2 :id="'wemi-work-detail-title-' + (work?.id || 'modal')" class="text-xl sm:text-2xl md:text-3xl font-bold font-serif text-folium-ink leading-snug">
-              {{ work.title }}
-            </h2>
-
-            <!-- Author Attribution -->
-            <p class="text-xs text-folium-sage font-medium">
-              por <span class="text-folium-ink font-bold">{{ work.author }}</span>
-              <span v-if="authorDetails" class="ml-1 text-folium-sage">({{ authorDetails }})</span>
-            </p>
           </div>
 
           <!-- Close Icon Button (44x44px minimum touch target) -->
@@ -56,7 +65,7 @@
         </div>
 
         <!-- Scrollable Modal Body on Canvas Surface -->
-        <div class="p-4 sm:p-6 overflow-y-auto space-y-6 flex-1 bg-folium-canvas">
+        <div class="p-4 sm:p-6 overflow-y-auto overscroll-contain space-y-6 flex-1 min-h-0 bg-folium-canvas">
           <!-- Section 1: Sinopsis de la Obra (Contenedor Pergamino Sólido con Borde Visible) -->
           <section class="space-y-3 bg-folium-parchment p-4 sm:p-5 rounded-xl border border-folium-border shadow-paper-sm">
             <div class="flex items-center justify-between gap-2 border-b border-folium-border-subtle pb-2">
@@ -156,6 +165,7 @@ import { ref, computed, watch } from 'vue';
 import { X, BookOpen, Tag, Layers, Package } from 'lucide-vue-next';
 import WemiExpressionTabs from './WemiExpressionTabs.vue';
 import WemiManifestationCard from './WemiManifestationCard.vue';
+import BookCover from './BookCover.vue';
 import type { Work, Branch } from '../modules/catalog/types';
 import { useFocusTrap } from '../composables/useFocusTrap';
 
@@ -196,5 +206,16 @@ const activeManifestations = computed(() => {
   if (!props.work?.expressions || props.work.expressions.length === 0) return [];
   const expr = props.work.expressions[activeExpressionIdx.value] || props.work.expressions[0];
   return expr.manifestations || [];
+});
+
+const primaryIsbn = computed<string | null>(() => {
+  for (const expr of props.work?.expressions || []) {
+    for (const manif of expr?.manifestations || []) {
+      if (manif?.isbn && String(manif.isbn).trim() !== '') {
+        return String(manif.isbn).trim();
+      }
+    }
+  }
+  return props.work?.primaryIsbn || null;
 });
 </script>
