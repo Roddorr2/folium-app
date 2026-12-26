@@ -14,33 +14,49 @@
       </span>
     </div>
 
-    <!-- Title & Author Attribution -->
-    <div class="space-y-1.5">
-      <h3 class="text-xl font-bold font-serif text-[#152219] leading-snug">
-        <button 
-          type="button" 
-          @click="$emit('select', work)"
-          class="text-left hover:text-[#2D5A3F] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2D5A3F] rounded"
-          :aria-label="'Ver detalle de obra: ' + work.title"
-        >
-          {{ work.title }}
-        </button>
-      </h3>
-      <p class="text-xs text-[#66756A] font-medium">
-        por <span class="text-[#152219] font-bold">{{ work.author }}</span>
-        <span v-if="work.yearRange" class="ml-1 text-[#66756A]">({{ work.yearRange }})</span>
-      </p>
-    </div>
-
-    <!-- Subject Tags (Acento Terracota / Cuero Envejecido Visible) -->
-    <div v-if="work.subjects && work.subjects.length > 0" class="flex flex-wrap gap-1.5 pt-1">
-      <span 
-        v-for="subject in work.subjects" 
-        :key="subject"
-        class="px-2.5 py-1 rounded-md text-[11px] bg-[#F2E4DE] text-[#7D3B28] border border-[#C47055]/40 font-semibold tracking-wide shadow-2xs"
+    <!-- Cover + Title & Author Attribution -->
+    <div class="flex items-start gap-3.5 sm:gap-4">
+      <button
+        type="button"
+        @click="$emit('select', work)"
+        class="shrink-0 rounded-lg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2D5A3F] transition-transform duration-200 group-hover:-translate-y-0.5 motion-reduce:transition-none"
+        :aria-label="'Ver ficha bibliográfica de ' + work.title"
       >
-        {{ subject }}
-      </span>
+        <BookCover
+          :title="work.title"
+          :author="work.author"
+          :isbn="coverIsbn"
+          size="sm"
+        />
+      </button>
+
+      <div class="space-y-1.5 min-w-0 flex-1">
+        <h3 class="text-lg sm:text-xl font-bold font-serif text-[#152219] leading-snug">
+          <button 
+            type="button" 
+            @click="$emit('select', work)"
+            class="text-left hover:text-[#2D5A3F] transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2D5A3F] rounded"
+            :aria-label="'Ver detalle de obra: ' + work.title"
+          >
+            {{ work.title }}
+          </button>
+        </h3>
+        <p class="text-xs text-[#66756A] font-medium">
+          por <span class="text-[#152219] font-bold">{{ work.author }}</span>
+          <span v-if="work.yearRange" class="ml-1 text-[#66756A]">({{ work.yearRange }})</span>
+        </p>
+
+        <!-- Subject Tags (Acento Terracota / Cuero Envejecido Visible) -->
+        <div v-if="work.subjects && work.subjects.length > 0" class="flex flex-wrap gap-1.5 pt-1.5">
+          <span 
+            v-for="subject in work.subjects" 
+            :key="subject"
+            class="px-2 py-0.5 rounded-md text-[11px] bg-[#F2E4DE] text-[#7D3B28] border border-[#C47055]/40 font-semibold tracking-wide shadow-2xs"
+          >
+            {{ subject }}
+          </span>
+        </div>
+      </div>
     </div>
 
     <!-- Multi-Branch Inventory / Availability Breakdown -->
@@ -147,6 +163,7 @@
 <script setup>
 import { computed } from 'vue';
 import { BookOpen, Building2, Truck, PackageX, Bell, Check, Bookmark } from 'lucide-vue-next';
+import BookCover from './BookCover.vue';
 
 const props = defineProps({
   work: { type: Object, required: true },
@@ -156,6 +173,19 @@ const props = defineProps({
 });
 
 const emit = defineEmits(['select', 'request-ill', 'reserve-work', 'cancel-reservation']);
+
+const coverIsbn = computed(() => {
+  if (props.work?.primaryIsbn) return props.work.primaryIsbn;
+  const expressions = props.work?.expressions || [];
+  for (const expr of expressions) {
+    for (const manif of expr?.manifestations || []) {
+      if (manif?.isbn && String(manif.isbn).trim() !== '') {
+        return String(manif.isbn).trim();
+      }
+    }
+  }
+  return null;
+});
 
 const handleReservationAction = () => {
   if (props.userReservation) {
