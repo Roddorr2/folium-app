@@ -123,14 +123,16 @@
               <div class="h-5 w-20 bg-[#E8E2D5] rounded-md"></div>
               <div class="h-5 w-28 bg-[#E8E2D5] rounded-full"></div>
             </div>
-            <div class="space-y-1.5 pt-1">
-              <div class="h-6 w-5/6 bg-[#E8E2D5] rounded"></div>
-              <div class="h-4 w-1/2 bg-[#EDE7DC] rounded"></div>
-            </div>
-            <div class="h-12 w-full bg-[#EBE5D8]/70 rounded-lg"></div>
-            <div class="flex gap-2 pt-1">
-              <div class="h-6 w-20 bg-[#EDE7DC] rounded-md"></div>
-              <div class="h-6 w-24 bg-[#EDE7DC] rounded-md"></div>
+            <div class="flex items-start gap-3.5 pt-1">
+              <div class="w-20 aspect-[2/3] bg-[#E8E2D5] rounded-lg shrink-0"></div>
+              <div class="space-y-2 flex-1">
+                <div class="h-6 w-5/6 bg-[#E8E2D5] rounded"></div>
+                <div class="h-4 w-1/2 bg-[#EDE7DC] rounded"></div>
+                <div class="flex gap-2 pt-1">
+                  <div class="h-5 w-16 bg-[#EDE7DC] rounded-md"></div>
+                  <div class="h-5 w-20 bg-[#EDE7DC] rounded-md"></div>
+                </div>
+              </div>
             </div>
           </div>
           <div class="pt-4 border-t border-[#E3DAC9] flex items-center justify-between gap-2">

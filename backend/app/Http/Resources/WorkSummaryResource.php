@@ -44,6 +44,7 @@ class WorkSummaryResource extends JsonResource
             'availableCount' => (int) ($this->available_count ?? 0),
             'totalItemsCount' => (int) ($this->total_items_count ?? 0),
             'manifestationsCount' => (int) ($this->manifestations_count ?? 0),
+            'primaryIsbn' => $this->primary_isbn ?: null,
             'branchAvailability' => $branchAvailability,
         ];
     }

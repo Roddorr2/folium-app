@@ -279,6 +279,7 @@ const normalizeWork = (w) => {
     originalLanguage: w.originalLanguage || 'Español',
     dewey: w.dewey || null,
     nature: w.nature || 'Obra Literaria',
+    primaryIsbn: w.primaryIsbn || null,
     subjects: subjectsArray,
     expressions,
     branchAvailability: Array.isArray(w.branchAvailability) ? w.branchAvailability : (derived?.branchAvailability ?? []),

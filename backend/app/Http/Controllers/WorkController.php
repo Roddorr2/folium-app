@@ -63,12 +63,13 @@ class WorkController extends Controller
         $workIds = $works->pluck('id')->all();
 
         if (! empty($workIds)) {
-            $manifestationCounts = DB::table('manifestations')
+            $manifestationStats = DB::table('manifestations')
                 ->join('expressions', 'expressions.id', '=', 'manifestations.expression_id')
                 ->whereIn('expressions.work_id', $workIds)
                 ->groupBy('expressions.work_id')
-                ->selectRaw('expressions.work_id, COUNT(manifestations.id) as manifestations_count')
-                ->pluck('manifestations_count', 'work_id');
+                ->selectRaw("expressions.work_id, COUNT(manifestations.id) as manifestations_count, MIN(CASE WHEN manifestations.isbn IS NOT NULL AND TRIM(manifestations.isbn) <> '' THEN manifestations.isbn END) as primary_isbn")
+                ->get()
+                ->keyBy('work_id');
 
             $itemRows = DB::table('items')
                 ->join('manifestations', 'manifestations.id', '=', 'items.manifestation_id')
@@ -113,9 +114,11 @@ class WorkController extends Controller
             foreach ($works as $work) {
                 $wid = (int) $work->id;
                 $stats = $statsByWork[$wid] ?? ['available' => 0, 'total' => 0, 'branches' => []];
+                $manifStat = $manifestationStats->get($wid);
                 $work->setAttribute('available_count', $stats['available']);
                 $work->setAttribute('total_items_count', $stats['total']);
-                $work->setAttribute('manifestations_count', (int) ($manifestationCounts[$wid] ?? 0));
+                $work->setAttribute('manifestations_count', (int) ($manifStat->manifestations_count ?? 0));
+                $work->setAttribute('primary_isbn', $manifStat->primary_isbn ?? null);
                 $work->setAttribute('branch_availability', array_values($stats['branches']));
             }
         }

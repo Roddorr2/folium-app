@@ -56,6 +56,7 @@ export interface Work {
   abstract?: string;
   dewey?: string;
   nature?: string;
+  primaryIsbn?: string | null;
   subjects?: string[];
   expressions?: Expression[];
   branches_availability?: BranchAvailability[];
