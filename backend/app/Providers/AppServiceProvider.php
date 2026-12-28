@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Domain\Contracts\CirculationRepositoryInterface;
 use App\Domain\Contracts\NotifierInterface;
 use App\Domain\Contracts\ReservationRepositoryInterface;
+use App\Domain\Contracts\SearcherInterface;
 use App\Domain\Contracts\TransferRepositoryInterface;
 use App\Domain\Contracts\WorkRepositoryInterface;
 use App\Domain\Services\CirculationService;
@@ -17,6 +18,9 @@ use App\Infrastructure\Persistence\EloquentCirculationRepository;
 use App\Infrastructure\Persistence\EloquentReservationRepository;
 use App\Infrastructure\Persistence\EloquentTransferRepository;
 use App\Infrastructure\Persistence\EloquentWorkRepository;
+use App\Infrastructure\Search\DatabaseSearcher;
+use App\Infrastructure\Search\FallbackSearcher;
+use App\Infrastructure\Search\MeilisearchSearcher;
 use App\Models\Branch;
 use App\Models\Loan;
 use App\Models\Reservation;
@@ -42,6 +46,27 @@ class AppServiceProvider extends ServiceProvider
         $this->app->bind(TransferRepositoryInterface::class, EloquentTransferRepository::class);
         $this->app->bind(ReservationRepositoryInterface::class, EloquentReservationRepository::class);
         $this->app->bind(NotifierInterface::class, DatabaseNotifier::class);
+
+        $this->app->bind(SearcherInterface::class, function () {
+            $databaseSearcher = new DatabaseSearcher;
+
+            if (config('search.driver', 'database') === 'meilisearch') {
+                $meilisearch = new MeilisearchSearcher(
+                    host: (string) config('search.meilisearch.host', 'http://127.0.0.1:7700'),
+                    apiKey: (string) config('search.meilisearch.key', ''),
+                    indexName: (string) config('search.meilisearch.index', 'works'),
+                    timeoutSeconds: (float) config('search.meilisearch.timeout', 1.5),
+                );
+
+                return new FallbackSearcher(
+                    primary: $meilisearch,
+                    fallback: $databaseSearcher,
+                    fallbackEnabled: (bool) config('search.fallback_to_database', true),
+                );
+            }
+
+            return $databaseSearcher;
+        });
 
         $this->app->bind(TransferService::class, function ($app) {
             return new TransferService(

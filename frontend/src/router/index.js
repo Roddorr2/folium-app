@@ -44,7 +44,7 @@ const routes = [
     meta: {
       requiresAuth: true,
       allowedRoles: ['admin', 'cataloger'],
-      title: 'Catalogación WEMI — Folium'
+      title: 'Catalogación Bibliográfica — Folium'
     }
   },
   {

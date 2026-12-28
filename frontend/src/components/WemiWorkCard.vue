@@ -10,7 +10,7 @@
 
       <!-- Classification Code / Catalog Reference (Terracota Cuero) -->
       <span class="px-2.5 py-0.5 rounded-md text-[11px] font-mono font-bold bg-[#F2E4DE] text-[#7D3B28] border border-[#C47055]/40 tracking-tight shrink-0 shadow-2xs">
-        {{ work.dewey ? `CDD ${work.dewey}` : `CDD #${work.id}` }}
+        {{ work.dewey ? `CDD ${work.dewey}` : 'Sin clasificación CDD' }}
       </span>
     </div>
 

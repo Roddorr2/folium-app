@@ -26,6 +26,7 @@
         :branches="branches"
         :current-branch-id="currentBranchId"
         :search-query="searchQuery"
+        :server-search-active="isServerSearchActive"
         :selected-branch="selectedBranch"
         :selected-status="selectedStatus"
         :active-subjects="activeSubjects"
@@ -667,22 +668,35 @@ const handleBorrowItemFromModal = (payload) => {
 };
 
 const isLoadingWorks = ref(true);
+const isServerSearchActive = ref(false);
+let searchDebounceTimer = null;
+let latestWorksRequestSeq = 0;
 
 const loadWorksFromApi = async () => {
+  const requestSeq = ++latestWorksRequestSeq;
   isLoadingWorks.value = true;
   try {
     const queryParams = {};
+    const trimmedQuery = searchQuery.value.trim();
+    if (trimmedQuery !== '') {
+      queryParams.q = trimmedQuery;
+    }
     const apiStatus = STATUS_LABEL_TO_API[selectedStatus.value];
     if (apiStatus) {
       queryParams.status = apiStatus;
     }
 
     const res = await apiService.getWorks(queryParams);
+    if (requestSeq !== latestWorksRequestSeq) {
+      return;
+    }
+
     if (res.data) {
       works.value = res.data.map(normalizeWork);
     } else {
       works.value = [];
     }
+    isServerSearchActive.value = trimmedQuery !== '';
 
     if (typeof res?.meta?.activeInTransitCount === 'number') {
       activeInTransitCount.value = res.meta.activeInTransitCount;
@@ -695,17 +709,31 @@ const loadWorksFromApi = async () => {
       }
     }
   } catch {
+    if (requestSeq !== latestWorksRequestSeq) {
+      return;
+    }
     works.value = [];
     if (branches.value.length === 0) {
       branches.value = [];
     }
   } finally {
-    isLoadingWorks.value = false;
+    if (requestSeq === latestWorksRequestSeq) {
+      isLoadingWorks.value = false;
+    }
   }
 };
 
 watch(selectedStatus, () => {
   loadWorksFromApi();
+});
+
+watch(searchQuery, () => {
+  if (searchDebounceTimer) {
+    clearTimeout(searchDebounceTimer);
+  }
+  searchDebounceTimer = setTimeout(() => {
+    loadWorksFromApi();
+  }, 220);
 });
 
 const handleOpenNewWorkModal = () => {
@@ -737,7 +765,7 @@ const handleCreateNewWork = async (newWorkData) => {
   } catch (err) {
     addToast({
       title: 'Error de Catalogación',
-      message: err?.data?.message || 'No fue posible registrar la obra en la base de datos.',
+      message: err?.data?.message || 'No fue posible registrar la obra en el catálogo.',
       type: 'error',
       tag: 'Catalogación'
     });
@@ -809,7 +837,7 @@ const handleUpdateWork = async ({ id, updatedData }) => {
   } catch (err) {
     addToast({
       title: 'Error al Guardar',
-      message: err?.data?.message || 'No se pudieron actualizar los cambios en la base de datos.',
+      message: err?.data?.message || 'No se pudieron actualizar los cambios de la obra.',
       type: 'error',
       tag: 'Catalogación'
     });

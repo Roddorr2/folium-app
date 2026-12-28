@@ -163,7 +163,7 @@
         <SearchX class="w-12 h-12 text-[#7D8D81] mx-auto stroke-[1.5]" />
         <h4 class="text-lg font-bold font-serif text-[#1C241E]">No se encontraron registros</h4>
         <p class="text-xs text-[#4A584E]">
-          No existen obras catalogadas en la base de datos que coincidan con la búsqueda.
+          No existen obras en el catálogo que coincidan con tu búsqueda o los filtros aplicados.
         </p>
       </div>
     </section>
@@ -182,6 +182,7 @@ const props = defineProps({
   branches: { type: Array, default: () => [] },
   currentBranchId: { type: Number, default: 1 },
   searchQuery: { type: String, default: '' },
+  serverSearchActive: { type: Boolean, default: false },
   selectedBranch: { type: [String, Number], default: 'all' },
   selectedStatus: { type: String, default: 'all' },
   activeSubjects: { type: Array, default: () => [] },
@@ -238,8 +239,8 @@ const filteredWorks = computed(() => {
   const subjectFilters = props.activeSubjects;
 
   return props.works.filter(work => {
-    // 1. Text search (title, author, dewey, subjects)
-    if (q) {
+    // 1. Text search: skip strict client-side substring filtering when server typo-tolerant search already filtered results (RF4.1)
+    if (q && !props.serverSearchActive) {
       const titleMatch = String(work.title || '').toLowerCase().includes(q);
       const authorMatch = String(work.author || '').toLowerCase().includes(q);
       const deweyMatch = String(work.dewey || '').toLowerCase().includes(q);
