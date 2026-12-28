@@ -17,8 +17,8 @@ info:
 servers:
   - url: http://localhost:8000/api/v1
     description: Servidor Local de Desarrollo (Docker / Artisan)
-  - url: https://api.folium.biblioteca.org/api/v1
-    description: Servidor de Producción
+  - url: https://folium-api-production.up.railway.app/api/v1
+    description: Servidor de Producción (Railway)
 
 tags:
   - name: Autenticación
