@@ -4,10 +4,12 @@ declare(strict_types=1);
 
 namespace App\Http\Controllers;
 
+use App\Domain\Contracts\SearcherInterface;
 use App\Domain\Services\BarcodeGenerator;
 use App\Http\Requests\WorkQueryRequest;
 use App\Http\Resources\WorkDetailResource;
 use App\Http\Resources\WorkSummaryResource;
+use App\Infrastructure\Search\SearchEngineUnavailableException;
 use App\Models\Author;
 use App\Models\Language;
 use App\Models\Subject;
@@ -20,7 +22,8 @@ use Illuminate\Support\Facades\Gate;
 class WorkController extends Controller
 {
     public function __construct(
-        private BarcodeGenerator $barcodeGenerator
+        private BarcodeGenerator $barcodeGenerator,
+        private SearcherInterface $searcher,
     ) {}
 
     /**
@@ -28,38 +31,78 @@ class WorkController extends Controller
      */
     public function index(WorkQueryRequest $request): JsonResponse
     {
-        $query = Work::select(['id', 'title', 'dewey', 'nature', 'original_language'])
-            ->with([
-                'authors:id,name',
-                'subjects:id,name',
-            ]);
+        $term = $request->filled('q') ? trim((string) $request->input('q')) : '';
+        $branchId = $request->filled('branch_id') ? (int) $request->input('branch_id') : null;
+        $status = $request->filled('status') ? (string) $request->input('status') : null;
 
-        if ($request->filled('q')) {
-            $term = (string) $request->input('q');
-            $query->where(function ($q) use ($term) {
-                $q->where('title', 'like', "%{$term}%")
-                    ->orWhere('abstract', 'like', "%{$term}%")
-                    ->orWhere('dewey', 'like', "%{$term}%")
-                    ->orWhereHas('authors', fn ($aq) => $aq->where('name', 'like', "%{$term}%"))
-                    ->orWhereHas('subjects', fn ($sq) => $sq->where('name', 'like', "%{$term}%"));
-            });
+        $searchMeta = [
+            'engine' => (string) config('search.driver', 'database'),
+            'fallback' => false,
+            'fallbackReason' => null,
+            'query' => $term !== '' ? $term : null,
+        ];
+
+        $matchedOrder = null;
+
+        if ($term !== '') {
+            try {
+                $searchResult = $this->searcher->search(
+                    query: $term,
+                    filters: array_filter([
+                        'branch_id' => $branchId,
+                        'status' => $status,
+                    ], fn ($v) => $v !== null),
+                    limit: 200,
+                    offset: 0,
+                );
+            } catch (SearchEngineUnavailableException) {
+                return response()->json([
+                    'status' => 'error',
+                    'message' => 'El motor de búsqueda no está disponible en este momento. Intenta nuevamente más tarde.',
+                ], 503);
+            }
+
+            $searchMeta = [
+                'engine' => (string) ($searchResult['engine'] ?? 'database'),
+                'fallback' => (bool) ($searchResult['fallback'] ?? false),
+                'fallbackReason' => $searchResult['fallbackReason'] ?? null,
+                'query' => $term,
+            ];
+
+            $matchedOrder = array_values(array_map('intval', $searchResult['hits'] ?? []));
         }
 
-        if ($request->filled('branch_id') || $request->filled('status')) {
-            $branchId = $request->filled('branch_id') ? (int) $request->input('branch_id') : null;
-            $status = $request->filled('status') ? (string) $request->input('status') : null;
+        if ($matchedOrder !== null && empty($matchedOrder)) {
+            $works = collect();
+        } else {
+            $query = Work::select(['id', 'title', 'dewey', 'nature', 'original_language'])
+                ->with([
+                    'authors:id,name',
+                    'subjects:id,name',
+                ]);
 
-            $query->whereHas('expressions.manifestations.items', function ($iq) use ($branchId, $status) {
-                if ($branchId !== null) {
-                    $iq->where('current_branch_id', $branchId);
-                }
-                if ($status !== null) {
-                    $iq->where('status', $status);
-                }
-            });
+            if ($matchedOrder !== null) {
+                $query->whereIn('id', $matchedOrder);
+            }
+
+            if ($branchId !== null || $status !== null) {
+                $query->whereHas('expressions.manifestations.items', function ($iq) use ($branchId, $status) {
+                    if ($branchId !== null) {
+                        $iq->where('current_branch_id', $branchId);
+                    }
+                    if ($status !== null) {
+                        $iq->where('status', $status);
+                    }
+                });
+            }
+
+            $works = $query->get();
+
+            if ($matchedOrder !== null) {
+                $rankMap = array_flip($matchedOrder);
+                $works = $works->sortBy(fn (Work $w) => $rankMap[(int) $w->id] ?? PHP_INT_MAX)->values();
+            }
         }
-
-        $works = $query->get();
         $workIds = $works->pluck('id')->all();
 
         if (! empty($workIds)) {
@@ -129,9 +172,12 @@ class WorkController extends Controller
             'status' => 'success',
             'meta' => [
                 'activeInTransitCount' => $activeInTransitCount,
+                'search' => $searchMeta,
             ],
             'data' => WorkSummaryResource::collection($works)->resolve($request),
-        ]);
+        ])
+            ->header('X-Search-Engine', $searchMeta['engine'])
+            ->header('X-Search-Fallback', $searchMeta['fallback'] ? 'true' : 'false');
     }
 
     /**
@@ -263,10 +309,13 @@ class WorkController extends Controller
         });
 
         $fullWork = $this->loadWorkDetail($workId);
+        if ($fullWork) {
+            $this->searcher->indexWork($this->buildSearchDocument($fullWork));
+        }
 
         return response()->json([
             'status' => 'created',
-            'message' => 'Obra catalogada exitosamente en la base de datos',
+            'message' => 'Obra catalogada exitosamente en el catálogo.',
             'data' => (new WorkDetailResource($fullWork))->resolve($request),
         ], 201);
     }
@@ -338,6 +387,9 @@ class WorkController extends Controller
         });
 
         $updatedWork = $this->loadWorkDetail($id);
+        if ($updatedWork) {
+            $this->searcher->indexWork($this->buildSearchDocument($updatedWork));
+        }
 
         return response()->json([
             'status' => 'updated',
@@ -370,6 +422,7 @@ class WorkController extends Controller
 
         $workTitle = $work->title;
         $work->delete();
+        $this->searcher->removeWork($id);
 
         return response()->json([
             'status' => 'deleted',
@@ -401,6 +454,48 @@ class WorkController extends Controller
                 'expressions.manifestations.items.currentBranch:id,name',
             ])
             ->find($id);
+    }
+
+    /**
+     * Build a flat search-index document for a Work (RF4.1).
+     *
+     * @return array<string, mixed>
+     */
+    private function buildSearchDocument(Work $work): array
+    {
+        $isbns = [];
+        $branchIds = [];
+        $statuses = [];
+
+        foreach ($work->expressions as $expression) {
+            foreach ($expression->manifestations as $manifestation) {
+                if (! empty($manifestation->isbn)) {
+                    $isbns[] = (string) $manifestation->isbn;
+                }
+                foreach ($manifestation->items as $item) {
+                    if ($item->current_branch_id !== null) {
+                        $branchIds[] = (int) $item->current_branch_id;
+                    }
+                    if (! empty($item->status)) {
+                        $statuses[] = (string) $item->status;
+                    }
+                }
+            }
+        }
+
+        return [
+            'id' => (int) $work->id,
+            'title' => (string) $work->title,
+            'abstract' => (string) ($work->abstract ?? ''),
+            'dewey' => $work->dewey,
+            'nature' => (string) ($work->nature ?? 'Obra Literaria'),
+            'original_language' => (string) ($work->original_language ?? 'Español'),
+            'authors' => $work->authors->pluck('name')->values()->all(),
+            'subjects' => $work->subjects->pluck('name')->values()->all(),
+            'isbns' => array_values(array_unique($isbns)),
+            'branch_ids' => array_values(array_unique($branchIds)),
+            'statuses' => array_values(array_unique($statuses)),
+        ];
     }
 
     /**

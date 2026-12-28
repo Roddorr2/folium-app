@@ -940,7 +940,7 @@ paths:
       parameters:
         - name: q
           in: query
-          description: Término de búsqueda por título, autor o materia
+          description: Término de búsqueda tolerante a erratas y acentos por título, autor, materia, Dewey o ISBN (RF4.1)
           schema:
             type: string
         - name: branch_id
@@ -957,6 +957,15 @@ paths:
       responses:
         '200':
           description: Resumen del catálogo recuperado
+          headers:
+            X-Search-Engine:
+              description: Motor de búsqueda utilizado en la consulta (`database`, `meilisearch` o `database_fallback`)
+              schema:
+                type: string
+            X-Search-Fallback:
+              description: Indica si se activó degradación controlada hacia `DatabaseSearcher` (`true` o `false`)
+              schema:
+                type: string
           content:
             application/json:
               schema:
@@ -971,10 +980,32 @@ paths:
                       activeInTransitCount:
                         type: integer
                         example: 3
+                      search:
+                        type: object
+                        properties:
+                          engine:
+                            type: string
+                            enum: [database, meilisearch, database_fallback]
+                            example: database
+                          fallback:
+                            type: boolean
+                            example: false
+                          fallbackReason:
+                            type: [string, "null"]
+                            example: null
+                          query:
+                            type: [string, "null"]
+                            example: Soledad
                   data:
                     type: array
                     items:
                       $ref: '#/components/schemas/WorkSummaryResource'
+        '503':
+          description: Motor de búsqueda principal no disponible cuando el fallback automático está deshabilitado
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
 
     post:
       tags: [Catálogo WEMI]
