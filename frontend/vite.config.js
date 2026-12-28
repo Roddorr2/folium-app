@@ -24,7 +24,13 @@ export default defineConfig({
   },
   test: {
     environment: 'jsdom',
-    globals: true
+    globals: true,
+    coverage: {
+      provider: 'v8',
+      reporter: ['text', 'lcov'],
+      reportsDirectory: './coverage',
+      exclude: ['src/**/__tests__/**', 'node_modules/**', 'dist/**']
+    }
   }
 });
 

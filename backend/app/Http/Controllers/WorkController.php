@@ -278,7 +278,7 @@ class WorkController extends Controller
             $nestedItem = $request->input('expressions.0.manifestations.0.items.0', []);
 
             $format = $validated['format'] ?? ($nestedManif['format'] ?? 'Tapa Dura en Lino');
-            $isbn = $validated['isbn'] ?? ($nestedManif['isbn'] ?? ('978-612-'.rand(10000, 99999)));
+            $isbn = $validated['isbn'] ?? ($nestedManif['isbn'] ?? ('978-612-'.random_int(10000, 99999)));
 
             $manifestation = $expression->manifestations()->create([
                 'format' => $format,
@@ -435,10 +435,7 @@ class WorkController extends Controller
      */
     public function options(): JsonResponse
     {
-        return response()->json(['methods' => ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']])
-            ->header('Access-Control-Allow-Origin', '*')
-            ->header('Access-Control-Allow-Methods', 'GET, POST, PUT, PATCH, DELETE, OPTIONS')
-            ->header('Access-Control-Allow-Headers', 'Content-Type, Authorization, X-Requested-With');
+        return response()->json(['methods' => ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS']]);
     }
 
     private function loadWorkDetail(string|int $id): ?Work

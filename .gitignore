@@ -15,6 +15,7 @@ Desktop.ini
 # Backend / PHP / Laravel
 backend/vendor/
 backend/node_modules/
+backend/coverage/
 backend/.env
 backend/.env.backup
 backend/.env.production
@@ -46,6 +47,7 @@ frontend/.env.*
 # Frontend / Node / Vue / Vite
 frontend/node_modules/
 frontend/dist/
+frontend/coverage/
 frontend/dist-ssr/
 frontend/*.local
 frontend/.env.local

@@ -31,7 +31,10 @@ use App\Policies\LoanPolicy;
 use App\Policies\ReservationPolicy;
 use App\Policies\TransferPolicy;
 use App\Policies\WorkPolicy;
+use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Gate;
+use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 
 class AppServiceProvider extends ServiceProvider
@@ -111,6 +114,19 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Brute-force protection on login endpoint
+        RateLimiter::for('login', function (Request $request) {
+            $email = strtolower(trim((string) $request->input('email', '')));
+            $key = ($email !== '' ? $email : 'anonymous').'|'.$request->ip();
+
+            return Limit::perMinute(5)->by($key)->response(function () {
+                return response()->json([
+                    'status' => 'too_many_requests',
+                    'message' => 'Demasiados intentos de inicio de sesión. Intente nuevamente en un minuto.',
+                ], 429);
+            });
+        });
+
         Gate::policy(Work::class, WorkPolicy::class);
         Gate::policy(Branch::class, BranchPolicy::class);
         Gate::policy(Loan::class, LoanPolicy::class);

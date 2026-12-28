@@ -23,7 +23,7 @@ Route::prefix('v1')->group(function () {
     Route::options('/{any}', [WorkController::class, 'options'])->where('any', '.*');
 
     // Public Auth & Login Endpoints
-    Route::post('/auth/login', [AuthController::class, 'login']);
+    Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:login');
 
     // Public Catalog & Works REST Endpoints
     Route::get('/works', [WorkController::class, 'index']);

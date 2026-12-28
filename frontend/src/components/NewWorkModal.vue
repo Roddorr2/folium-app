@@ -384,8 +384,8 @@ const fetchBranches = async () => {
         form.value.initialBranchId = response.data[0].id;
       }
     }
-  } catch (error) {
-    console.error('Error al obtener sedes de la base de datos:', error);
+  } catch {
+    availableBranches.value = [];
   }
 };
 
