@@ -266,8 +266,8 @@ const fetchLanguages = async () => {
     if (response && response.data) {
       availableLanguages.value = response.data;
     }
-  } catch (error) {
-    console.error('Error al cargar idiomas de la base de datos:', error);
+  } catch {
+    availableLanguages.value = [];
   }
 };
 
