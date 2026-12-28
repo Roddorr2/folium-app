@@ -29,13 +29,10 @@
               class="hidden sm:block"
             />
             <div class="space-y-2 min-w-0">
-              <!-- Classification Badge & Discrete Reference Tag -->
+              <!-- Classification Badge -->
               <div class="flex flex-wrap items-center gap-2 sm:gap-3">
                 <span class="px-3 py-1 rounded-md text-xs font-mono font-bold bg-folium-terracotta-subtle text-folium-terracotta-deep border border-folium-terracotta-light/60 shadow-2xs">
-                  {{ work.dewey ? `CDD ${work.dewey}` : `CDD #${work.id}` }}
-                </span>
-                <span class="px-2.5 py-1 rounded-md text-xs font-mono font-semibold bg-folium-canvas text-folium-sage border border-folium-border-subtle">
-                  Ref. #{{ work.id }}
+                  {{ work.dewey ? `CDD ${work.dewey}` : 'Sin clasificación CDD' }}
                 </span>
               </div>
 
