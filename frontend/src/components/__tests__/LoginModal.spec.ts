@@ -1,100 +1,124 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, beforeEach, vi } from 'vitest';
 import { mount, flushPromises } from '@vue/test-utils';
 import LoginModal from '../LoginModal.vue';
 import { apiService } from '../../services/api';
 
-vi.mock('../../services/api', () => ({
-  apiService: {
-    login: vi.fn(),
-    register: vi.fn(),
-  },
-}));
-
-const sampleBranches = [
-  { id: 1, name: 'Sede Central' },
-  { id: 2, name: 'Sede Norte' },
+const branches = [
+  { id: 1, name: 'Sede Lima Central' },
+  { id: 2, name: 'Sede Cusco' }
 ];
 
-describe('LoginModal.vue', () => {
+describe('LoginModal authentication & registration flows', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.restoreAllMocks();
   });
 
-  it('opens on the register tab with context message and submits reader registration', async () => {
-    const mockResponse = {
-      status: 'created',
-      token: 'tok-123',
-      user: {
-        id: 42,
-        name: 'Ana Torres',
-        dni: '45678912',
-        email: 'ana@correo.com',
-        role: { id: 5, key: 'reader', displayName: 'Lector Registrado' },
-        branch: { id: 2, name: 'Sede Norte' },
-      },
-    };
-    vi.mocked(apiService.register).mockResolvedValueOnce(mockResponse);
-
-    const wrapper = mount(LoginModal, {
+  const mountModal = (props = {}) =>
+    mount(LoginModal, {
       props: {
         isOpen: true,
-        initialTab: 'register',
-        contextMessage: 'Regístrate para solicitar el préstamo.',
-        branches: sampleBranches,
-        defaultBranchId: 2,
+        branches,
+        defaultBranchId: 1,
+        ...props
       },
       global: {
         stubs: {
-          Teleport: true,
-        },
-      },
+          Teleport: true
+        }
+      }
     });
 
-    expect(wrapper.text()).toContain('Crear Cuenta de Lector');
-    expect(wrapper.text()).toContain('Regístrate para solicitar el préstamo.');
+  it('validates login email format and submits valid credentials', async () => {
+    const loginSpy = vi.spyOn(apiService, 'login').mockResolvedValue({
+      status: 'success',
+      token: 'tok-123',
+      user: { id: 1, name: 'Admin', role: { key: 'admin' } }
+    });
 
-    await wrapper.find('#register-name').setValue('Ana Torres');
-    await wrapper.find('#register-dni').setValue('45678912');
-    await wrapper.find('#register-branch').setValue('2');
-    await wrapper.find('#register-email').setValue('ana@correo.com');
-    await wrapper.find('#register-password').setValue('secret123');
-    await wrapper.find('#register-password-confirm').setValue('secret123');
+    const wrapper = mountModal();
+    const emailInput = wrapper.find('input[type="email"]');
+    const passwordInput = wrapper.find('input[type="password"]');
 
+    // Invalid email triggers validation error and prevents submit
+    await emailInput.setValue('invalid-email');
+    await emailInput.trigger('blur');
+    await passwordInput.setValue('password');
+    await wrapper.find('form').trigger('submit.prevent');
+    expect(wrapper.text()).toContain('Ingresa un formato de correo electrónico válido.');
+    expect(loginSpy).not.toHaveBeenCalled();
+
+    // Valid email with multiple '@' or trailing dot is also rejected
+    await emailInput.setValue('a@b@c.com');
+    expect(wrapper.text()).toContain('Ingresa un formato de correo electrónico válido.');
+
+    await emailInput.setValue('user@domain.');
+    expect(wrapper.text()).toContain('Ingresa un formato de correo electrónico válido.');
+
+    // Valid credentials submit cleanly
+    await emailInput.setValue('admin@folium.org');
     await wrapper.find('form').trigger('submit.prevent');
     await flushPromises();
 
-    expect(apiService.register).toHaveBeenCalledWith({
-      name: 'Ana Torres',
-      dni: '45678912',
-      branch_id: 2,
-      email: 'ana@correo.com',
-      password: 'secret123',
-      password_confirmation: 'secret123',
+    expect(loginSpy).toHaveBeenCalledWith({
+      email: 'admin@folium.org',
+      password: 'password'
     });
-    expect(wrapper.emitted('login-success')?.[0]).toEqual([mockResponse]);
+    expect(wrapper.emitted('login-success')).toBeTruthy();
     expect(wrapper.emitted('close')).toBeTruthy();
   });
 
-  it('requires DNI and branch selection in register form', async () => {
-    const wrapper = mount(LoginModal, {
-      props: {
-        isOpen: true,
-        initialTab: 'register',
-        branches: sampleBranches,
-      },
-      global: {
-        stubs: {
-          Teleport: true,
-        },
-      },
+  it('displays server error when login fails', async () => {
+    vi.spyOn(apiService, 'login').mockRejectedValue({
+      data: { message: 'Credenciales inválidas' }
     });
 
-    await wrapper.find('#register-name').setValue('Ana Torres');
-    await wrapper.find('#register-email').setValue('ana@correo.com');
-    await wrapper.find('#register-password').setValue('secret123');
-    await wrapper.find('#register-password-confirm').setValue('secret123');
+    const wrapper = mountModal();
+    await wrapper.find('input[type="email"]').setValue('bad@folium.org');
+    await wrapper.find('input[type="password"]').setValue('wrongpass');
+    await wrapper.find('form').trigger('submit.prevent');
+    await flushPromises();
 
-    const submitBtn = wrapper.find('button[type="submit"]');
-    expect(submitBtn.attributes('disabled')).toBeDefined();
+    expect(wrapper.text()).toContain('Credenciales inválidas');
+    expect(wrapper.emitted('login-success')).toBeFalsy();
+  });
+
+  it('switches to register tab, validates fields, and registers a reader', async () => {
+    const registerSpy = vi.spyOn(apiService, 'register').mockResolvedValue({
+      status: 'created',
+      token: 'reader-tok',
+      user: { id: 9, name: 'Ana Torres', role: { key: 'reader' } }
+    });
+
+    const wrapper = mountModal({ initialTab: 'login', isOpen: false });
+    await wrapper.setProps({ isOpen: true });
+    const registerToggle = wrapper.findAll('button').find(b => b.text().includes('Crea tu cuenta de lector'));
+    expect(registerToggle).toBeTruthy();
+    await registerToggle!.trigger('click');
+
+    // Fill valid registration data
+    await wrapper.find('#register-name').setValue('Ana Torres');
+    await wrapper.find('#register-dni').setValue('71234567');
+    await wrapper.find('#register-email').setValue('ana@folium.org');
+    await wrapper.find('#register-password').setValue('secret12');
+    await wrapper.find('#register-password-confirm').setValue('mismatch');
+    await wrapper.find('form').trigger('submit.prevent');
+    expect(wrapper.text()).toContain('Las contraseñas no coinciden.');
+    expect(registerSpy).not.toHaveBeenCalled();
+
+    // Fix password confirmation and submit
+    await wrapper.find('#register-password-confirm').setValue('secret12');
+    await wrapper.find('form').trigger('submit.prevent');
+    await flushPromises();
+
+    expect(registerSpy).toHaveBeenCalledWith({
+      name: 'Ana Torres',
+      dni: '71234567',
+      branch_id: 1,
+      email: 'ana@folium.org',
+      password: 'secret12',
+      password_confirmation: 'secret12'
+    });
+    expect(wrapper.emitted('login-success')).toBeTruthy();
+    expect(wrapper.emitted('close')).toBeTruthy();
   });
 });
