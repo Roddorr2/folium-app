@@ -127,16 +127,6 @@ class AppServiceProvider extends ServiceProvider
             });
         });
 
-        // Abuse protection on public reader registration endpoint
-        RateLimiter::for('register', function (Request $request) {
-            return Limit::perMinute(5)->by($request->ip())->response(function () {
-                return response()->json([
-                    'status' => 'too_many_requests',
-                    'message' => 'Demasiados intentos de registro. Intente nuevamente en un minuto.',
-                ], 429);
-            });
-        });
-
         Gate::policy(Work::class, WorkPolicy::class);
         Gate::policy(Branch::class, BranchPolicy::class);
         Gate::policy(Loan::class, LoanPolicy::class);

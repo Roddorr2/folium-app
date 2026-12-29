@@ -11,7 +11,7 @@
       :unread-notifications-count="unreadNotificationsCount"
       @change-branch="handleChangeBranch"
       @navigate="handleNavigate"
-      @open-login="openAuthModal({ tab: 'login' })"
+      @open-login="isLoginModalOpen = true"
       @logout="handleLogout"
       @mark-notification-read="handleMarkNotificationRead"
       @mark-all-notifications-read="handleMarkAllNotificationsRead"
@@ -70,14 +70,10 @@
       </div>
     </footer>
 
-    <!-- Auth Modal (Login & Reader Registration) -->
+    <!-- Staff Login Modal -->
     <LoginModal 
       :is-open="isLoginModalOpen"
-      :initial-tab="authModalTab"
-      :context-message="authModalContext"
-      :branches="branches"
-      :default-branch-id="currentBranchId"
-      @close="handleCloseAuthModal"
+      @close="isLoginModalOpen = false"
       @login-success="handleLoginSuccess"
     />
 
@@ -206,9 +202,6 @@ const unreadNotificationsCount = ref(0);
 
 // Modals State
 const isLoginModalOpen = ref(false);
-const authModalTab = ref('login');
-const authModalContext = ref('');
-const pendingAuthAction = ref(null);
 const isWorkDetailOpen = ref(false);
 const selectedWork = ref({});
 const isIllModalOpen = ref(false);
@@ -297,26 +290,10 @@ const normalizeWork = (w) => {
   };
 };
 
-const openAuthModal = ({ tab = 'login', message = '', pendingAction = null } = {}) => {
-  authModalTab.value = tab;
-  authModalContext.value = message;
-  pendingAuthAction.value = pendingAction;
-  isLoginModalOpen.value = true;
-};
-
-const handleCloseAuthModal = () => {
-  isLoginModalOpen.value = false;
-  authModalContext.value = '';
-  pendingAuthAction.value = null;
-};
-
 const handleNavigate = (portal) => {
   if (portal === 'staff') {
     if (!currentUser.value) {
-      openAuthModal({
-        tab: 'login',
-        message: 'Inicia sesión con tu cuenta de personal para acceder al panel de gestión.'
-      });
+      isLoginModalOpen.value = true;
       return;
     }
     if (!canAccessStaff.value) {
@@ -339,20 +316,10 @@ const handleNavigate = (portal) => {
   router.push('/');
 };
 
-const handleLoginSuccess = async (payload) => {
+const handleLoginSuccess = (payload) => {
   const user = payload.user || payload;
-  const isNewRegistration = payload.status === 'created';
   authLogin(user, payload.token || null);
-
-  if (user?.branch?.id) {
-    currentBranchId.value = Number(user.branch.id);
-  }
-
-  await loadUserActivity();
-
-  const resumeAction = pendingAuthAction.value;
-  pendingAuthAction.value = null;
-  authModalContext.value = '';
+  loadUserActivity();
 
   if (canAccessStaff.value) {
     activePortal.value = 'staff';
@@ -367,17 +334,11 @@ const handleLoginSuccess = async (payload) => {
     activePortal.value = 'reader';
     router.push('/');
     addToast({
-      title: isNewRegistration ? 'Cuenta de Lector Creada' : 'Sesión Iniciada',
-      message: isNewRegistration
-        ? `¡Bienvenido(a), ${user.name}! Ya puedes solicitar préstamos, reservas y traslados.`
-        : `Bienvenido(a), ${user.name}. Estás navegando en el catálogo público como Lector.`,
-      type: isNewRegistration ? 'success' : 'info',
+      title: 'Sesión Iniciada',
+      message: `Bienvenido(a), ${user.name}. Estás navegando en el catálogo público como Lector.`,
+      type: 'info',
       tag: 'Autenticación'
     });
-  }
-
-  if (typeof resumeAction === 'function') {
-    await resumeAction();
   }
 };
 
@@ -469,15 +430,6 @@ const findTransferableItemForWork = (work) => {
 };
 
 const openIllModal = async (work) => {
-  if (!currentUser.value) {
-    openAuthModal({
-      tab: 'register',
-      message: 'Crea tu cuenta de lector (con DNI) o inicia sesión para solicitar un traslado interbibliotecario.',
-      pendingAction: () => openIllModal(work)
-    });
-    return;
-  }
-
   let detailedWork = work;
   if (!Array.isArray(work?.expressions) || work.expressions.length === 0) {
     try {
@@ -499,18 +451,6 @@ const openIllModal = async (work) => {
 };
 
 const handleOpenIllFromModal = (data) => {
-  if (!currentUser.value) {
-    isWorkDetailOpen.value = false;
-    openAuthModal({
-      tab: 'register',
-      message: 'Crea tu cuenta de lector (con DNI) o inicia sesión para solicitar un traslado interbibliotecario.',
-      pendingAction: () => {
-        illTargetData.value = data;
-        isIllModalOpen.value = true;
-      }
-    });
-    return;
-  }
   illTargetData.value = data;
   isIllModalOpen.value = true;
 };
@@ -519,9 +459,12 @@ const handleConfirmIllTransfer = async (transferPayload) => {
   if (!currentUser.value) {
     transferPayload.onDone?.();
     isIllModalOpen.value = false;
-    openAuthModal({
-      tab: 'register',
-      message: 'Crea tu cuenta de lector (con DNI) o inicia sesión para solicitar un traslado interbibliotecario.'
+    isLoginModalOpen.value = true;
+    addToast({
+      title: 'Inicio de Sesión Requerido',
+      message: 'Inicia sesión para solicitar un traslado interbibliotecario.',
+      type: 'info',
+      tag: 'Transferencia'
     });
     return;
   }
@@ -630,11 +573,12 @@ const handleMarkAllNotificationsRead = async () => {
 
 const handleReserveWork = async (work) => {
   if (!currentUser.value) {
-    isWorkDetailOpen.value = false;
-    openAuthModal({
-      tab: 'register',
-      message: 'Crea tu cuenta de lector (con DNI) o inicia sesión para reservar esta obra en la cola.',
-      pendingAction: () => handleReserveWork(work)
+    isLoginModalOpen.value = true;
+    addToast({
+      title: 'Inicio de Sesión Requerido',
+      message: 'Inicia sesión para unirte a la cola FIFO de reservas de esta obra.',
+      type: 'info',
+      tag: 'Reservas'
     });
     return;
   }
@@ -698,17 +642,6 @@ const handleReserveFromModal = async (payload) => {
 const handleBorrowItemFromModal = (payload) => {
   const item = payload?.item || payload;
   const barcode = item?.barcode;
-
-  if (!currentUser.value) {
-    isWorkDetailOpen.value = false;
-    openAuthModal({
-      tab: 'register',
-      message: 'Para solicitar el préstamo de un libro necesitas registrarte como lector con tu DNI.',
-      pendingAction: () => handleBorrowItemFromModal(payload)
-    });
-    return;
-  }
-
   if (canAccess(['admin', 'librarian', 'network_librarian'])) {
     isWorkDetailOpen.value = false;
     activePortal.value = 'staff';
@@ -724,11 +657,10 @@ const handleBorrowItemFromModal = (payload) => {
     return;
   }
 
-  const readerDni = currentUser.value?.dni;
   addToast({
     title: 'Disponible en Mostrador',
     message: barcode
-      ? `Presenta el código ${barcode}${readerDni ? ` y tu DNI (${readerDni})` : ' y tu DNI'} en el mostrador de tu sede para retirar el ejemplar.`
+      ? `Presenta el código ${barcode} junto con tu DNI en el mostrador de tu sede para retirar el ejemplar.`
       : 'Acércate al mostrador de tu sede con tu DNI para retirar el ejemplar.',
     type: 'info',
     tag: 'Préstamo Local'
