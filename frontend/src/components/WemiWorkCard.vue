@@ -125,7 +125,7 @@
         type="button"
         @click="handleReservationAction"
         :aria-pressed="!!userReservation"
-        :aria-label="(userReservation ? 'Cancelar reserva de ' : 'Reservar turno en cola FIFO para ') + work.title"
+        :aria-label="(userReservation ? 'Cancelar reserva de ' : 'Reservar turno en cola para ') + work.title"
         :class="[
           'w-full sm:flex-1 py-3 px-4 min-h-[44px] rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2',
           userReservation
