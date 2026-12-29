@@ -43,7 +43,7 @@ class ReservationService
     }
 
     /**
-     * Place a reader onto the Work-level FIFO reservation queue (RF2.4 / US3-02).
+     * Place a reader onto the Work-level reservation queue (RF2.4 / US3-02).
      */
     public function createReservation(
         string|int $workId,
@@ -110,7 +110,7 @@ class ReservationService
     }
 
     /**
-     * Cancel an active reservation; if it held a 'ready' item, cascade FIFO assignment or release item to available.
+     * Cancel an active reservation; if it held a 'ready' item, cascade assignment or release item to available.
      *
      * @param  (callable(array<string, mixed>): void)|null  $authorizeReservation
      */

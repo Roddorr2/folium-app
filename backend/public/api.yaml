@@ -2207,7 +2207,7 @@ paths:
   /reservations:
     get:
       tags: [Circulación e ILL]
-      summary: Listar reservas propias o cola FIFO de mostrador
+      summary: Listar reservas propias o cola de mostrador
       description: "Devuelve las reservas activas del usuario autenticado (scope=mine) o la cola de mostrador (scope=staff, restringida a admin, network_librarian y librarian de su sede)."
       operationId: listReservations
       security:
@@ -2251,8 +2251,8 @@ paths:
           description: Rol sin permiso para consultar la cola de personal
     post:
       tags: [Circulación e ILL]
-      summary: Registrar reserva en cola FIFO para una obra sin ejemplares disponibles
-      description: "Agrega al usuario autenticado a la cola FIFO por Obra (RF2.4 / US3-02 / CIR-03) cuando no existen ejemplares disponibles en la red y el usuario no está suspendido."
+      summary: Registrar reserva en cola para una obra sin ejemplares disponibles
+      description: "Agrega al usuario autenticado a la cola por Obra (RF2.4 / US3-02 / CIR-03) cuando no existen ejemplares disponibles en la red y el usuario no está suspendido."
       operationId: createReservation
       security:
         - bearerAuth: []
@@ -2272,7 +2272,7 @@ paths:
                   example: 3
       responses:
         '201':
-          description: Reserva registrada en cola FIFO
+          description: Reserva registrada en cola
           content:
             application/json:
               schema:
@@ -2297,7 +2297,7 @@ paths:
   /reservations/{id}:
     delete:
       tags: [Circulación e ILL]
-      summary: Cancelar una reserva activa (con reasignación FIFO automática si tenía ejemplar retenido)
+      summary: Cancelar una reserva activa (con reasignación automática si tenía ejemplar retenido)
       operationId: cancelReservation
       security:
         - bearerAuth: []
