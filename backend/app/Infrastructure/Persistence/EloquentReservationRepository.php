@@ -64,7 +64,7 @@ class EloquentReservationRepository implements ReservationRepositoryInterface
 
         $reservations = $query->get();
 
-        // Precompute FIFO queue positions for pending reservations in a single query
+        // Precompute queue positions for pending reservations in a single query
         $pendingWorkIds = $reservations
             ->where('status', 'pending')
             ->pluck('work_id')
@@ -261,7 +261,7 @@ class EloquentReservationRepository implements ReservationRepositoryInterface
     }
 
     /**
-     * Build map of reservation_id => 1-based FIFO position per work_id.
+     * Build map of reservation_id => 1-based queue position per work_id.
      *
      * @param  array<int, int>  $workIds
      * @return array<int, int>

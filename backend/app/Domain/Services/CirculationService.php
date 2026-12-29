@@ -291,7 +291,7 @@ class CirculationService
             ];
         }
 
-        // 4. Home-branch return: auto-assign oldest eligible FIFO reservation (RF2.4 / US3-02 / CIR-03) or mark available
+        // 4. Home-branch return: auto-assign oldest eligible reservation (RF2.4 / US3-02 / CIR-03) or mark available
         $workId = $item['work_id'] ?? $item['manifestation_id'] ?? $item['id'];
         $expiresAt = $returnedAt->modify('+'.$this->reservationHoldHours.' hours');
         $assignedReservation = $this->repository->assignItemToNextEligibleReservation(
