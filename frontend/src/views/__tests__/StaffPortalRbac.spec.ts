@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach } from 'vitest';
-import { mount } from '@vue/test-utils';
+import { mount, flushPromises } from '@vue/test-utils';
 import { createRouter, createMemoryHistory } from 'vue-router';
 import { useAuth } from '../../composables/useAuth';
 import CatalogHeader from '../../components/CatalogHeader.vue';
@@ -120,5 +120,37 @@ describe('RBAC Enforcement for Reader vs Staff Works CRUD', () => {
     expect(wrapper.text()).toContain('Registrar Nueva Obra');
     expect(wrapper.find('button[aria-label^="Editar obra"]').exists()).toBe(true);
     expect(wrapper.find('button[aria-label^="Eliminar obra"]').exists()).toBe(true);
+  });
+
+  it('navigates across staff modules when an admin clicks module tabs', async () => {
+    useAuth().login(makeUser('admin'), 'admin-token');
+    const router = makeTestRouter('/staff');
+    await router.isReady();
+
+    const wrapper = mount(StaffPortal, {
+      props: { works: sampleWorks, isLoading: false },
+      global: { plugins: [router] }
+    });
+
+    const vm = wrapper.vm as unknown as Record<string, (...args: unknown[]) => unknown>;
+    vm.handleSelectModule('branches');
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe('/admin/branches');
+
+    vm.handleSelectModule('users');
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe('/admin/users');
+
+    vm.handleSelectModule('transfers');
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe('/transfers');
+
+    vm.handleSelectModule('cataloging');
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe('/catalog/manage');
+
+    vm.handleSelectModule('circulation');
+    await flushPromises();
+    expect(router.currentRoute.value.path).toBe('/circulation');
   });
 });
