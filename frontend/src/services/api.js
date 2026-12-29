@@ -60,6 +60,16 @@ export const apiService = {
   },
 
   /**
+   * POST /auth/register - Public self-registration for readers (always assigns reader role)
+   */
+  async register(payload) {
+    return request('/auth/register', {
+      method: 'POST',
+      body: payload,
+    });
+  },
+
+  /**
    * POST /auth/logout - Revoke active Sanctum bearer tokens on server (RF3.1)
    */
   async logout() {
