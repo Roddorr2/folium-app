@@ -51,7 +51,7 @@ const sampleReservations = [
   }
 ];
 
-describe('Reservations FIFO Queue & WemiWorkCard (RF2.4 / US3-02 / RF7.4)', () => {
+describe('Reservations Queue & WemiWorkCard (RF2.4 / US3-02 / RF7.4)', () => {
   beforeEach(() => {
     localStorage.clear();
     useAuth().logout();

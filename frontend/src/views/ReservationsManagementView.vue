@@ -84,7 +84,7 @@
         No hay reservas registradas en este estado
       </p>
       <p>
-        Cuando los lectores se unan a la cola FIFO de una obra sin stock, sus
+        Cuando los lectores se unan a la cola de una obra sin stock, sus
         solicitudes aparecerán aquí.
       </p>
     </div>

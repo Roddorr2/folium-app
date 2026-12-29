@@ -76,7 +76,7 @@ class ReservationController extends Controller
     }
 
     /**
-     * POST /api/v1/reservations - Place authenticated user onto FIFO reservation queue (RF2.4 / US3-02).
+     * POST /api/v1/reservations - Place authenticated user onto reservation queue (RF2.4 / US3-02).
      */
     public function store(CreateReservationRequest $request): JsonResponse
     {
@@ -113,13 +113,13 @@ class ReservationController extends Controller
 
         return response()->json([
             'status' => 'created',
-            'message' => 'Reserva registrada exitosamente en la cola FIFO.',
+            'message' => 'Reserva registrada exitosamente en la cola.',
             'data' => (new ReservationDetailResource($reservation))->resolve($request),
         ], 201);
     }
 
     /**
-     * DELETE /api/v1/reservations/{id} - Cancel active reservation (cascades FIFO reassignment if item was ready).
+     * DELETE /api/v1/reservations/{id} - Cancel active reservation (cascades reassignment if item was ready).
      */
     public function destroy(Request $request, string|int $id): JsonResponse
     {

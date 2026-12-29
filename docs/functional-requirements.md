@@ -18,7 +18,7 @@
 | RF2.1 | Registro de Préstamo (`Loan`) | Valida disponibilidad e inmutabilidad del ejemplar | `CirculationRepositoryInterface` | Alta |
 | RF2.2 | Validación de elegibilidad del usuario | Rechaza con error de dominio si el usuario está suspendido | `CirculationService` | Alta |
 | RF2.3 | Renovación de préstamo condicional | Renueva solo si no existen reservas en cola para la obra | `CirculationService` | Media |
-| RF2.4 | Asignación automática de reserva (FIFO) | Listener procesa la reserva más antigua tras devolución | `NotifierInterface` | Alta |
+| RF2.4 | Asignación automática de reserva | Listener procesa la reserva más antigua tras devolución | `NotifierInterface` | Alta |
 | RF2.5 | Devolución Intersede Cruzada y Repatriación Automática | Si `current_branch_id != home_branch_id` al devolver, el préstamo se cierra (`returned_at`), pero el ítem transiciona automáticamente a `in_transit` con orden de repatriación hacia su sede de origen (*home branch*), sin quedar `available` en la sede receptora. | `CirculationService` / `TransferStrategyInterface` | Alta |
 
 ---
@@ -52,7 +52,7 @@
 | RF5.3 | Recepción de transferencia en sede destino | Confirma arribo, actualiza sede y estante a `available` | `TransferService` | Alta |
 | RF5.4 | Auditoría de movimientos | Registro inmutable de origen, destino y tiempos de tránsito | `TransferRepositoryInterface` | Media |
 | RF5.5 | REST API CRUD de Sedes (`/api/v1/branches`) | Soporta operaciones GET, POST, PUT, DELETE para gestión de red | `BranchRepositoryInterface` | Alta |
-| RF5.6 | Resolución de Incidencias y Extravíos en Tránsito (ILL Failure Handling) | Si un traslado excede el plazo logístico o se declara extravío físico, el Bibliotecario de Red marca el ítem como `lost`. El sistema actualiza inmutablemente la bitácora `TRANSFER_REQUESTS` a `failed`, desengancha las reservas asociadas notificando al usuario afectado y reasignando la cola FIFO al siguiente ejemplar disponible. | `TransferService` / `NotifierInterface` | Alta |
+| RF5.6 | Resolución de Incidencias y Extravíos en Tránsito (ILL Failure Handling) | Si un traslado excede el plazo logístico o se declara extravío físico, el Bibliotecario de Red marca el ítem como `lost`. El sistema actualiza inmutablemente la bitácora `TRANSFER_REQUESTS` a `failed`, desengancha las reservas asociadas notificando al usuario afectado y reasignando la cola al siguiente ejemplar disponible. | `TransferService` / `NotifierInterface` | Alta |
 
 ---
 

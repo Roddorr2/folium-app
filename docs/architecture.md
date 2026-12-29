@@ -263,7 +263,7 @@ sequenceDiagram
 stateDiagram-v2
     [*] --> available: Alta en inventario
     available --> loaned: Préstamo registrado
-    available --> reserved: Asignado a reserva FIFO
+    available --> reserved: Asignado a reserva
     available --> in_transit: Solicitud de transferencia
     loaned --> available: Devolución sin reservas en cola
     loaned --> reserved: Devolución con reserva en cola

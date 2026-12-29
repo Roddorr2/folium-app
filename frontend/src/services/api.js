@@ -364,7 +364,7 @@ export const apiService = {
   },
 
   /**
-   * POST /reservations - Join Work-level FIFO reservation queue (RF2.4 / US3-02)
+   * POST /reservations - Join Work-level reservation queue (RF2.4 / US3-02)
    */
   async createReservation(payload) {
     return request('/reservations', {

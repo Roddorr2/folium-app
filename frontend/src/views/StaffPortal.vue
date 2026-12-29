@@ -320,7 +320,7 @@
       <TransfersManagementView @transfer-received="$emit('transfer-received')" />
     </section>
 
-    <!-- Module 3B: FIFO Reservations Queue (Admin, Network Librarian & Branch Librarian) -->
+    <!-- Module 3B: Reservations Queue (Admin, Network Librarian & Branch Librarian) -->
     <section v-else-if="activeModule === 'reservations' && canManageTransfers">
       <ReservationsManagementView @reservation-updated="$emit('transfer-received')" />
     </section>
