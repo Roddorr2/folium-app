@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Models\Branch;
+use App\Models\Role;
 use App\Models\User;
 use Database\Seeders\BranchSeeder;
 use Database\Seeders\RoleSeeder;
@@ -124,7 +126,7 @@ class AuthControllerTest extends TestCase
     #[Test]
     public function reader_can_self_register_with_required_dni_and_branch(): void
     {
-        $branchId = \App\Models\Branch::firstOrFail()->id;
+        $branchId = Branch::firstOrFail()->id;
 
         $response = $this->postJson('/api/v1/auth/register', [
             'name' => 'Ana Torres',
@@ -154,8 +156,8 @@ class AuthControllerTest extends TestCase
     #[Test]
     public function self_registration_ignores_role_id_and_always_assigns_reader_role(): void
     {
-        $adminRoleId = \App\Models\Role::where('name', 'admin')->value('id');
-        $branchId = \App\Models\Branch::firstOrFail()->id;
+        $adminRoleId = Role::where('name', 'admin')->value('id');
+        $branchId = Branch::firstOrFail()->id;
 
         $response = $this->postJson('/api/v1/auth/register', [
             'name' => 'Attempted Admin',
@@ -185,7 +187,7 @@ class AuthControllerTest extends TestCase
     #[Test]
     public function self_registration_requires_dni_and_branch_and_rejects_duplicates(): void
     {
-        $branchId = \App\Models\Branch::firstOrFail()->id;
+        $branchId = Branch::firstOrFail()->id;
 
         $this->postJson('/api/v1/auth/register', [
             'name' => 'Missing Fields',
@@ -218,7 +220,7 @@ class AuthControllerTest extends TestCase
     #[Test]
     public function self_registration_is_rate_limited(): void
     {
-        $branchId = \App\Models\Branch::firstOrFail()->id;
+        $branchId = Branch::firstOrFail()->id;
 
         for ($i = 0; $i < 5; $i++) {
             $this->postJson('/api/v1/auth/register', [
