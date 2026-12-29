@@ -620,7 +620,7 @@ watch(() => [props.isOpen, props.work?.id], ([open]) => {
     showExpressionForm.value = false;
     activeManifestationExprId.value = null;
     activeItemManifId.value = null;
-    loadWorkDetail();
+    void loadWorkDetail();
   }
 });
 

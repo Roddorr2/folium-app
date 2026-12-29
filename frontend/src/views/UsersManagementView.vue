@@ -553,6 +553,16 @@ const resetTouched = () => {
   touched.branch_id = false;
 };
 
+const isValidEmail = (value) => {
+  const atIndex = value.indexOf('@');
+  if (atIndex <= 0 || value.indexOf('@', atIndex + 1) !== -1 || /\s/.test(value)) {
+    return false;
+  }
+  const domain = value.slice(atIndex + 1);
+  const dotIndex = domain.indexOf('.');
+  return dotIndex > 0 && dotIndex < domain.length - 1;
+};
+
 const errors = computed(() => {
   const errs = {};
   const name = String(form.value.name || '').trim();
@@ -568,7 +578,7 @@ const errors = computed(() => {
 
   if (!email) {
     errs.email = 'El correo institucional es obligatorio.';
-  } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+  } else if (!isValidEmail(email)) {
     errs.email = 'Ingresa un correo electrónico válido.';
   }
 
@@ -727,6 +737,6 @@ const handleConfirmDelete = async () => {
 };
 
 onMounted(() => {
-  loadInitialData();
+  void loadInitialData();
 });
 </script>

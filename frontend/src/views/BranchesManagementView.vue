@@ -572,6 +572,6 @@ const confirmDeleteBranch = async () => {
 };
 
 onMounted(() => {
-  loadBranches();
+  void loadBranches();
 });
 </script>

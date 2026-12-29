@@ -118,7 +118,7 @@ export function useFocusTrap(
 
   watch(isOpen, (newVal) => {
     if (newVal) {
-      activateTrap();
+      void activateTrap();
     } else {
       deactivateTrap();
     }
