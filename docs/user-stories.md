@@ -86,6 +86,15 @@ Feature: Circulación de ejemplares
     Then el préstamo queda cerrado formalmente con fecha y hora de devolución
     And el Item NO pasa a estado "available" en Sede Cusco
     And el sistema cambia su estado a "in_transit" con orden de repatriación forzada hacia Sede Lima Central
+
+  Scenario: US3-05 - Autorregistro de lector antes de prestar, reservar o trasladar
+    Given un visitante no autenticado navega en el catálogo OPAC
+    When intenta solicitar un préstamo, reservar una obra o pedir un traslado interbibliotecario
+    Then el sistema abre el modal en la pestaña "Crear Cuenta" con un aviso contextual
+    And exige nombre completo, DNI único, sucursal preferida, correo electrónico único y contraseña confirmada
+    When el visitante completa el registro en `POST /api/v1/auth/register`
+    Then el sistema crea la cuenta exclusivamente con rol "reader" e inicia sesión automáticamente
+    And actualiza la sucursal activa a la sede elegida y reanuda la acción solicitada
 ```
 
 ## Épica 4: Red Multi-Sede y Transferencias
