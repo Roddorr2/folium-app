@@ -399,8 +399,8 @@ watch(() => props.branches, (newVal) => {
 }, { immediate: true });
 
 onMounted(() => {
-  fetchLanguages();
-  fetchBranches();
+  void fetchLanguages();
+  void fetchBranches();
 });
 
 const handleSubmit = () => {

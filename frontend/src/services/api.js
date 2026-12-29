@@ -3,10 +3,11 @@
  * Encapsulates HTTP requests: GET, POST, PUT, PATCH, DELETE, OPTIONS
  */
 
-const RAW_API_ORIGIN = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000')
-  .trim()
-  .replace(/\/+$/, '')
-  .replace(/\/api\/v1$/i, '');
+let rawOrigin = (import.meta.env.VITE_API_BASE_URL || 'http://localhost:8000').trim();
+while (rawOrigin.endsWith('/')) {
+  rawOrigin = rawOrigin.slice(0, -1);
+}
+const RAW_API_ORIGIN = rawOrigin.replace(/\/api\/v1$/i, '');
 
 const API_BASE_URL = `${RAW_API_ORIGIN}/api/v1`;
 

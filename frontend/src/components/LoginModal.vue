@@ -388,13 +388,21 @@ const inputClass = (hasError) => [
     : 'border-[#E2DCCF] focus:ring-2 focus:ring-[#2D5A3F]/20 focus:border-[#2D5A3F]'
 ];
 
-const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const isValidEmail = (value) => {
+  const atIndex = value.indexOf('@');
+  if (atIndex <= 0 || value.indexOf('@', atIndex + 1) !== -1 || /\s/.test(value)) {
+    return false;
+  }
+  const domain = value.slice(atIndex + 1);
+  const dotIndex = domain.indexOf('.');
+  return dotIndex > 0 && dotIndex < domain.length - 1;
+};
 
 const loginErrors = computed(() => {
   const errs = {};
   if (!email.value || email.value.trim() === '') {
     errs.email = 'El correo electrónico es obligatorio.';
-  } else if (!emailRegex.test(email.value.trim())) {
+  } else if (!isValidEmail(email.value.trim())) {
     errs.email = 'Ingresa un formato de correo electrónico válido.';
   }
 
@@ -420,7 +428,7 @@ const registerErrors = computed(() => {
   }
   if (!regEmail.value || regEmail.value.trim() === '') {
     errs.email = 'El correo electrónico es obligatorio.';
-  } else if (!emailRegex.test(regEmail.value.trim())) {
+  } else if (!isValidEmail(regEmail.value.trim())) {
     errs.email = 'Ingresa un formato de correo electrónico válido.';
   }
   if (!regPassword.value) {

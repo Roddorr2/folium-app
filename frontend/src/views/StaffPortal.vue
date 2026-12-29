@@ -455,22 +455,22 @@ watch([() => route.path, canManageCatalog, canOperateCirculation, canManageTrans
 const handleSelectModule = (mod) => {
   if (!canAccessModule(mod)) {
     activeModule.value = 'forbidden';
-    router.push('/403');
+    void router.push('/403');
     return;
   }
   activeModule.value = mod;
   if (mod === 'branches') {
-    router.push('/admin/branches');
+    void router.push('/admin/branches');
   } else if (mod === 'users') {
-    router.push('/admin/users');
+    void router.push('/admin/users');
   } else if (mod === 'transfers') {
-    router.push('/transfers');
+    void router.push('/transfers');
   } else if (mod === 'reservations') {
-    router.push('/reservations');
+    void router.push('/reservations');
   } else if (mod === 'cataloging') {
-    router.push('/catalog/manage');
+    void router.push('/catalog/manage');
   } else if (mod === 'circulation') {
-    router.push('/circulation');
+    void router.push('/circulation');
   }
 };
 
@@ -498,6 +498,16 @@ watch(() => loanForm.value.borrowerIdentifier, (newVal) => {
   }
 });
 
+const isValidEmail = (value) => {
+  const atIndex = value.indexOf('@');
+  if (atIndex <= 0 || value.indexOf('@', atIndex + 1) !== -1 || /\s/.test(value)) {
+    return false;
+  }
+  const domain = value.slice(atIndex + 1);
+  const dotIndex = domain.indexOf('.');
+  return dotIndex > 0 && dotIndex < domain.length - 1;
+};
+
 const loanErrors = computed(() => {
   const errs = {};
   const cleanBarcode = sanitizeString(loanForm.value.barcode).trim();
@@ -508,7 +518,7 @@ const loanErrors = computed(() => {
   if (!cleanIdentifier) {
     errs.borrowerIdentifier = 'El DNI o correo electrónico del lector es requerido.';
   } else if (cleanIdentifier.includes('@')) {
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanIdentifier)) {
+    if (!isValidEmail(cleanIdentifier)) {
       errs.borrowerIdentifier = 'Ingresa un correo electrónico válido (ej. reader@folium.org).';
     }
   } else if (!/^[A-Za-z0-9-]{4,20}$/.test(cleanIdentifier)) {

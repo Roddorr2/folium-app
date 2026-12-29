@@ -289,7 +289,7 @@ watch(() => props.work, (newWork) => {
 }, { immediate: true });
 
 onMounted(() => {
-  fetchLanguages();
+  void fetchLanguages();
 });
 
 const handleSubmit = () => {
