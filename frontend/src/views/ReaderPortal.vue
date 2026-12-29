@@ -103,7 +103,7 @@
     </section>
 
     <!-- Works Grid -->
-    <section class="space-y-6">
+    <section id="catalog-results" class="space-y-6 scroll-mt-24">
       <div class="flex items-center justify-between">
         <h3 class="text-xl font-bold font-serif text-[#1C241E] flex items-center gap-2">
           <BookOpen class="w-5 h-5 text-[#2D5A3F]" />
