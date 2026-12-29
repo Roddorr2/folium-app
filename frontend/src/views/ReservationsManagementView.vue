@@ -285,7 +285,7 @@ const loadReservations = async () => {
 
 const selectStatus = (status) => {
   selectedStatus.value = status;
-  loadReservations();
+  void loadReservations();
 };
 
 const openCancelModal = (res) => {
@@ -331,6 +331,6 @@ const confirmCancel = async () => {
 };
 
 onMounted(() => {
-  loadReservations();
+  void loadReservations();
 });
 </script>

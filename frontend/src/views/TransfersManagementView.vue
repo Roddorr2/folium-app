@@ -312,7 +312,7 @@ const loadTransfers = async () => {
 
 const selectStatus = (status) => {
   selectedStatus.value = status;
-  loadTransfers();
+  void loadTransfers();
 };
 
 const confirmReceipt = async (transfer) => {
@@ -403,6 +403,6 @@ const submitMarkLost = async () => {
 };
 
 onMounted(() => {
-  loadTransfers();
+  void loadTransfers();
 });
 </script>

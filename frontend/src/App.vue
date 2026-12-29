@@ -327,16 +327,16 @@ const handleNavigate = (portal) => {
         tag: 'Seguridad'
       });
       activePortal.value = 'reader';
-      router.push('/');
+      void router.push('/');
       return;
     }
     activePortal.value = 'staff';
-    router.push(getDefaultStaffRoute());
+    void router.push(getDefaultStaffRoute());
     return;
   }
 
   activePortal.value = 'reader';
-  router.push('/');
+  void router.push('/');
 };
 
 const handleLoginSuccess = async (payload) => {
@@ -356,7 +356,7 @@ const handleLoginSuccess = async (payload) => {
 
   if (canAccessStaff.value) {
     activePortal.value = 'staff';
-    router.push(getDefaultStaffRoute());
+    void router.push(getDefaultStaffRoute());
     addToast({
       title: 'Sesión Iniciada',
       message: `Bienvenido(a), ${user.name}. Has accedido al área de personal.`,
@@ -365,7 +365,7 @@ const handleLoginSuccess = async (payload) => {
     });
   } else {
     activePortal.value = 'reader';
-    router.push('/');
+    void router.push('/');
     addToast({
       title: isNewRegistration ? 'Cuenta de Lector Creada' : 'Sesión Iniciada',
       message: isNewRegistration
@@ -392,7 +392,7 @@ const handleLogout = async () => {
     notifications.value = [];
     unreadNotificationsCount.value = 0;
     activePortal.value = 'reader';
-    router.push('/');
+    void router.push('/');
     addToast({
       title: 'Sesión Finalizada',
       message: 'Has cerrado sesión correctamente.',
@@ -712,7 +712,7 @@ const handleBorrowItemFromModal = (payload) => {
   if (canAccess(['admin', 'librarian', 'network_librarian'])) {
     isWorkDetailOpen.value = false;
     activePortal.value = 'staff';
-    router.push('/circulation');
+    void router.push('/circulation');
     addToast({
       title: 'Ejemplar Listo para Préstamo',
       message: barcode
@@ -792,7 +792,7 @@ const loadWorksFromApi = async () => {
 };
 
 watch(selectedStatus, () => {
-  loadWorksFromApi();
+  void loadWorksFromApi();
 });
 
 watch(searchQuery, () => {
@@ -800,7 +800,7 @@ watch(searchQuery, () => {
     clearTimeout(searchDebounceTimer);
   }
   searchDebounceTimer = setTimeout(() => {
-    loadWorksFromApi();
+    void loadWorksFromApi();
   }, 220);
 });
 
@@ -1026,7 +1026,7 @@ const handleProcessReturn = async ({ barcode, onSuccess, onDone }) => {
 };
 
 onMounted(() => {
-  loadWorksFromApi();
-  loadUserActivity();
+  void loadWorksFromApi();
+  void loadUserActivity();
 });
 </script>
