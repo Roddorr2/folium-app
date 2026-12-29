@@ -1,81 +1,126 @@
 <template>
-  <div class="bg-[#F7F4EC] border border-[#E2DAC8] rounded-2xl shadow-[0_4px_16px_rgba(28,36,30,0.03)] overflow-hidden">
-    <div class="grid grid-cols-2 md:grid-cols-4">
+  <div class="bg-[#F7F4EC] border border-[#E2DAC8] rounded-xl shadow-[0_2px_12px_rgba(28,36,30,0.03)] overflow-hidden">
+    <div class="grid grid-cols-2 lg:grid-cols-4">
       <!-- Metric 1: Títulos Registrados -->
-      <div class="p-4 sm:p-5 lg:p-6 border-r border-b md:border-b-0 border-[#E2DAC8] flex flex-col justify-between space-y-2">
-        <div class="flex items-center gap-2 min-h-[32px]">
-          <div class="w-7 h-7 rounded-lg bg-[#EAE4D7]/60 text-[#2D5A3F] flex items-center justify-center shrink-0">
-            <BookOpen class="w-4 h-4 stroke-[1.75]" />
+      <div class="px-3.5 py-3 sm:px-5 sm:py-3.5 border-r border-b lg:border-b-0 border-[#E2DAC8] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-3">
+        <!-- Mobile top row: icon + number -->
+        <div class="flex items-center gap-2 sm:hidden">
+          <div class="w-6 h-6 rounded-md bg-[#EAE4D7]/70 text-[#2D5A3F] flex items-center justify-center shrink-0">
+            <BookOpen class="w-3.5 h-3.5 stroke-[1.75]" aria-hidden="true" />
           </div>
-          <span class="text-xs sm:text-xs font-semibold text-[#334237] leading-snug">Títulos Registrados</span>
+          <div v-if="isLoading" class="h-6 w-10 bg-[#E8E2D5] rounded animate-pulse"></div>
+          <p v-else class="font-serif font-bold text-2xl leading-none text-[#152219] tracking-tight">
+            {{ titlesValue }}
+          </p>
         </div>
-        <div v-if="isLoading" class="h-9 w-20 bg-[#E8E2D5] rounded animate-pulse my-1"></div>
-        <p v-else class="font-serif font-bold text-3xl sm:text-4xl text-[#152219] tracking-tight my-0.5">
+
+        <div class="flex items-center gap-2 min-w-0">
+          <div class="hidden sm:flex w-7 h-7 rounded-lg bg-[#EAE4D7]/70 text-[#2D5A3F] items-center justify-center shrink-0">
+            <BookOpen class="w-3.5 h-3.5 stroke-[1.75]" aria-hidden="true" />
+          </div>
+          <span class="text-xs font-semibold text-[#334237] leading-snug">Títulos registrados</span>
+        </div>
+
+        <div v-if="isLoading" class="hidden sm:block h-7 w-10 bg-[#E8E2D5] rounded animate-pulse shrink-0"></div>
+        <p v-else class="hidden sm:block font-serif font-bold text-[26px] leading-none text-[#152219] tracking-tight shrink-0">
           {{ titlesValue }}
         </p>
-        <p class="text-[11px] sm:text-xs text-[#7D8D81] leading-tight">Títulos únicos catalogados</p>
       </div>
 
       <!-- Metric 2: Ediciones & Formatos -->
-      <div class="p-4 sm:p-5 lg:p-6 border-b md:border-b-0 md:border-r border-[#E2DAC8] flex flex-col justify-between space-y-2">
-        <div class="flex items-center gap-2 min-h-[32px]">
-          <div class="w-7 h-7 rounded-lg bg-[#F2E4DE] text-[#9E4E36] flex items-center justify-center shrink-0">
-            <BookCopy class="w-4 h-4 stroke-[1.75]" />
+      <div class="px-3.5 py-3 sm:px-5 sm:py-3.5 border-b lg:border-b-0 lg:border-r border-[#E2DAC8] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-3">
+        <div class="flex items-center gap-2 sm:hidden">
+          <div class="w-6 h-6 rounded-md bg-[#F2E4DE] text-[#9E4E36] flex items-center justify-center shrink-0">
+            <BookCopy class="w-3.5 h-3.5 stroke-[1.75]" aria-hidden="true" />
           </div>
-          <span class="text-xs sm:text-xs font-semibold text-[#334237] leading-snug">Ediciones &amp; Formatos</span>
+          <div v-if="isLoading" class="h-6 w-10 bg-[#E8E2D5] rounded animate-pulse"></div>
+          <p v-else class="font-serif font-bold text-2xl leading-none text-[#7D3B28] tracking-tight">
+            {{ editionsValue }}
+          </p>
         </div>
-        <div v-if="isLoading" class="h-9 w-20 bg-[#E8E2D5] rounded animate-pulse my-1"></div>
-        <p v-else class="font-serif font-bold text-3xl sm:text-4xl text-[#7D3B28] tracking-tight my-0.5">
+
+        <div class="flex items-center gap-2 min-w-0">
+          <div class="hidden sm:flex w-7 h-7 rounded-lg bg-[#F2E4DE] text-[#9E4E36] items-center justify-center shrink-0">
+            <BookCopy class="w-3.5 h-3.5 stroke-[1.75]" aria-hidden="true" />
+          </div>
+          <span class="text-xs font-semibold text-[#334237] leading-snug">Ediciones y formatos</span>
+        </div>
+
+        <div v-if="isLoading" class="hidden sm:block h-7 w-10 bg-[#E8E2D5] rounded animate-pulse shrink-0"></div>
+        <p v-else class="hidden sm:block font-serif font-bold text-[26px] leading-none text-[#7D3B28] tracking-tight shrink-0">
           {{ editionsValue }}
         </p>
-        <p class="text-[11px] sm:text-xs text-[#7D8D81] leading-tight">Físicos, bolsillo y digitales</p>
       </div>
 
       <!-- Metric 3: Ejemplares en Red -->
-      <div class="p-4 sm:p-5 lg:p-6 border-r md:border-r border-[#E2DAC8] flex flex-col justify-between space-y-2">
-        <div class="flex items-center gap-2 min-h-[32px]">
-          <div class="w-7 h-7 rounded-lg bg-[#EAE4D7]/60 text-[#2D5A3F] flex items-center justify-center shrink-0">
-            <Building2 class="w-4 h-4 stroke-[1.75]" />
+      <div class="px-3.5 py-3 sm:px-5 sm:py-3.5 border-r lg:border-r border-[#E2DAC8] flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-3">
+        <div class="flex items-center gap-2 sm:hidden">
+          <div class="w-6 h-6 rounded-md bg-[#EAE4D7]/70 text-[#2D5A3F] flex items-center justify-center shrink-0">
+            <Building2 class="w-3.5 h-3.5 stroke-[1.75]" aria-hidden="true" />
           </div>
-          <span class="text-xs sm:text-xs font-semibold text-[#334237] leading-snug">Ejemplares en Red</span>
+          <div v-if="isLoading" class="h-6 w-10 bg-[#E8E2D5] rounded animate-pulse"></div>
+          <p v-else class="font-serif font-bold text-2xl leading-none text-[#2D5A3F] tracking-tight">
+            {{ totalItemsValue }}
+          </p>
         </div>
-        <div v-if="isLoading" class="h-9 w-20 bg-[#E8E2D5] rounded animate-pulse my-1"></div>
-        <p v-else class="font-serif font-bold text-3xl sm:text-4xl text-[#2D5A3F] tracking-tight my-0.5">
+
+        <div class="flex items-center gap-2 min-w-0">
+          <div class="hidden sm:flex w-7 h-7 rounded-lg bg-[#EAE4D7]/70 text-[#2D5A3F] items-center justify-center shrink-0">
+            <Building2 class="w-3.5 h-3.5 stroke-[1.75]" aria-hidden="true" />
+          </div>
+          <span class="text-xs font-semibold text-[#334237] leading-snug">Ejemplares en red</span>
+        </div>
+
+        <div v-if="isLoading" class="hidden sm:block h-7 w-10 bg-[#E8E2D5] rounded animate-pulse shrink-0"></div>
+        <p v-else class="hidden sm:block font-serif font-bold text-[26px] leading-none text-[#2D5A3F] tracking-tight shrink-0">
           {{ totalItemsValue }}
         </p>
-        <p class="text-[11px] sm:text-xs text-[#7D8D81] leading-tight">Disponibles en {{ branchesValue }} sedes</p>
       </div>
 
-      <!-- Metric 4: Préstamos Intersede / En Tránsito -->
-      <div class="p-4 sm:p-5 lg:p-6 flex flex-col justify-between space-y-2">
-        <div class="flex items-center gap-2 min-h-[32px]">
-          <div 
+      <!-- Metric 4: Préstamos Intersede -->
+      <div class="px-3.5 py-3 sm:px-5 sm:py-3.5 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-1.5 sm:gap-3">
+        <div class="flex items-center gap-2 sm:hidden">
+          <div
             :class="[
-              'w-7 h-7 rounded-lg flex items-center justify-center shrink-0 transition-colors',
-              inTransitValue > 0 ? 'bg-[#F2E4DE] text-[#9E4E36]' : 'bg-[#EAE4D7]/60 text-[#7D8D81]'
+              'w-6 h-6 rounded-md flex items-center justify-center shrink-0 transition-colors',
+              inTransitValue > 0 ? 'bg-[#F2E4DE] text-[#9E4E36]' : 'bg-[#EAE4D7]/70 text-[#7D8D81]'
             ]"
           >
-            <Truck class="w-4 h-4 stroke-[1.75]" />
+            <Truck class="w-3.5 h-3.5 stroke-[1.75]" aria-hidden="true" />
           </div>
-          <span class="text-xs sm:text-xs font-semibold text-[#334237] leading-snug">Préstamos Intersede</span>
+          <div v-if="isLoading" class="h-6 w-10 bg-[#E8E2D5] rounded animate-pulse"></div>
+          <p
+            v-else
+            :class="[
+              'font-serif font-bold text-2xl leading-none tracking-tight',
+              inTransitValue > 0 ? 'text-[#9E4E36]' : 'text-[#152219]'
+            ]"
+          >
+            {{ inTransitValue }}
+          </p>
         </div>
-        <div v-if="isLoading" class="h-9 w-20 bg-[#E8E2D5] rounded animate-pulse my-1"></div>
-        <p 
+
+        <div class="flex items-center gap-2 min-w-0">
+          <div
+            :class="[
+              'hidden sm:flex w-7 h-7 rounded-lg items-center justify-center shrink-0 transition-colors',
+              inTransitValue > 0 ? 'bg-[#F2E4DE] text-[#9E4E36]' : 'bg-[#EAE4D7]/70 text-[#7D8D81]'
+            ]"
+          >
+            <Truck class="w-3.5 h-3.5 stroke-[1.75]" aria-hidden="true" />
+          </div>
+          <span class="text-xs font-semibold text-[#334237] leading-snug">Préstamos intersede</span>
+        </div>
+
+        <div v-if="isLoading" class="hidden sm:block h-7 w-10 bg-[#E8E2D5] rounded animate-pulse shrink-0"></div>
+        <p
           v-else
           :class="[
-            'font-serif font-bold text-3xl sm:text-4xl tracking-tight my-0.5',
+            'hidden sm:block font-serif font-bold text-[26px] leading-none tracking-tight shrink-0',
             inTransitValue > 0 ? 'text-[#9E4E36]' : 'text-[#152219]'
           ]"
         >
           {{ inTransitValue }}
-        </p>
-        <p 
-          :class="[
-            'text-[11px] sm:text-xs font-medium leading-tight',
-            inTransitValue > 0 ? 'text-[#9E4E36]' : 'text-[#7D8D81]'
-          ]"
-        >
-          {{ inTransitValue > 0 ? 'En traslado entre sucursales' : 'Sin traslados activos' }}
         </p>
       </div>
     </div>
@@ -106,6 +151,5 @@ const props = defineProps({
 const titlesValue = computed(() => props.titlesCount ?? props.totalWorks ?? 0);
 const editionsValue = computed(() => props.editionsCount ?? props.totalManifestations ?? 0);
 const totalItemsValue = computed(() => props.totalItemsCount ?? props.totalItems ?? 0);
-const branchesValue = computed(() => props.branchesCount ?? props.totalBranches ?? 0);
 const inTransitValue = computed(() => props.inTransitCount ?? props.activeIllTransfers ?? 0);
 </script>

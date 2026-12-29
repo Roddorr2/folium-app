@@ -1,15 +1,13 @@
 <template>
-  <div class="bg-[#F3EFE6] rounded-xl p-5 sm:p-6 flex flex-col justify-between space-y-5 border border-[#E2DAC8] hover:border-[#D8CEBC] hover:shadow-paper-md transition-all duration-200 relative group shadow-paper-sm">
-    <!-- Top Bar: Nature of Work & Classification Code -->
-    <div class="flex flex-wrap items-center justify-between gap-2.5">
-      <!-- Nature / Type of Work Badge -->
-      <span class="px-2.5 py-1 rounded-full text-xs font-semibold bg-[#F9F6F0] text-[#152219] border border-[#E2DAC8] flex items-center gap-1.5 shadow-2xs">
-        <Bookmark class="w-3 h-3 text-[#2D5A3F] shrink-0" />
+  <div class="bg-[#F3EFE6] rounded-xl p-4 sm:p-5 flex flex-col justify-between space-y-4 border border-[#E2DAC8] hover:border-[#D8CEBC] hover:shadow-paper-md transition-all duration-200 relative group shadow-paper-sm">
+    <!-- Top Bar: Nature of Work & Unbordered Dewey Reference -->
+    <div class="flex items-center justify-between gap-2 text-[11px]">
+      <span class="inline-flex items-center gap-1.5 font-semibold text-[#334237]">
+        <Bookmark class="w-3 h-3 text-[#2D5A3F] shrink-0" aria-hidden="true" />
         <span>{{ work.nature || 'Obra Literaria' }}</span>
       </span>
 
-      <!-- Classification Code / Catalog Reference (Terracota Cuero) -->
-      <span class="px-2.5 py-0.5 rounded-md text-[11px] font-mono font-bold bg-[#F2E4DE] text-[#7D3B28] border border-[#C47055]/40 tracking-tight shrink-0 shadow-2xs">
+      <span class="font-mono font-semibold text-[#7D3B28]/90 tracking-tight shrink-0">
         {{ work.dewey ? `CDD ${work.dewey}` : 'Sin clasificación CDD' }}
       </span>
     </div>
@@ -46,16 +44,10 @@
           <span v-if="work.yearRange" class="ml-1 text-[#66756A]">({{ work.yearRange }})</span>
         </p>
 
-        <!-- Subject Tags (Acento Terracota / Cuero Envejecido Visible) -->
-        <div v-if="work.subjects && work.subjects.length > 0" class="flex flex-wrap gap-1.5 pt-1.5">
-          <span 
-            v-for="subject in work.subjects" 
-            :key="subject"
-            class="px-2 py-0.5 rounded-md text-[11px] bg-[#F2E4DE] text-[#7D3B28] border border-[#C47055]/40 font-semibold tracking-wide shadow-2xs"
-          >
-            {{ subject }}
-          </span>
-        </div>
+        <!-- Subtle unbordered Subject line (reduces pill fatigue) -->
+        <p v-if="work.subjects && work.subjects.length > 0" class="text-[11px] font-medium text-[#7D3B28]/85 leading-snug pt-0.5">
+          {{ work.subjects.join(' · ') }}
+        </p>
       </div>
     </div>
 
@@ -107,16 +99,16 @@
       </template>
     </div>
 
-    <!-- Action Bar (44px Minimum Touch Targets) -->
-    <div class="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+    <!-- Action Bar (sleek single-line CTAs on desktop, 44px touch targets on mobile) -->
+    <div class="pt-1 flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
       <button 
         v-if="availableTotal > 0"
         type="button"
         @click="$emit('select', work)"
         :aria-label="'Préstamo inmediato de ' + work.title"
-        class="w-full sm:flex-1 py-3 px-4 min-h-[44px] rounded-xl bg-folium-forest hover:bg-folium-forest-hover text-folium-ivory text-xs font-bold tracking-wide transition-all shadow-sm flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2D5A3F]"
+        class="w-full sm:flex-1 py-2 px-3 min-h-[44px] sm:min-h-[38px] rounded-xl bg-folium-forest hover:bg-folium-forest-hover text-folium-ivory text-xs font-medium transition-all shadow-sm flex items-center justify-center gap-1.5 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2D5A3F]"
       >
-        <BookOpen class="w-3.5 h-3.5" />
+        <BookOpen class="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
         <span>Préstamo inmediato</span>
       </button>
 
@@ -127,14 +119,14 @@
         :aria-pressed="!!userReservation"
         :aria-label="(userReservation ? 'Cancelar reserva de ' : 'Reservar turno en cola para ') + work.title"
         :class="[
-          'w-full sm:flex-1 py-3 px-4 min-h-[44px] rounded-xl text-xs font-bold transition-all flex items-center justify-center gap-2 focus-visible:outline-2 focus-visible:outline-offset-2',
+          'w-full sm:flex-1 py-2 px-3 min-h-[44px] sm:min-h-[38px] rounded-xl text-xs font-medium transition-all flex items-center justify-center gap-1.5 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2',
           userReservation
             ? 'bg-[#E9F2EB] text-[#2D5A3F] border border-[#2D5A3F]/30 hover:bg-[#DCEDE0] focus-visible:outline-[#2D5A3F]'
             : 'bg-[#F9EDED] hover:bg-[#F2DFDF] text-[#8C433E] border border-[#8C433E]/30 focus-visible:outline-[#8C433E]'
         ]"
       >
-        <Check v-if="userReservation" class="w-3.5 h-3.5 text-[#2D5A3F]" />
-        <Bell v-else class="w-3.5 h-3.5 text-[#8C433E]" />
+        <Check v-if="userReservation" class="w-3.5 h-3.5 shrink-0 text-[#2D5A3F]" aria-hidden="true" />
+        <Bell v-else class="w-3.5 h-3.5 shrink-0 text-[#8C433E]" aria-hidden="true" />
         <span v-if="userReservation?.status === 'ready'">Lista para Retiro · Cancelar</span>
         <span v-else-if="userReservation">En Cola (Turno #{{ userReservation.queuePosition || 1 }}) · Cancelar</span>
         <span v-else>Reservar Turno</span>
@@ -146,15 +138,15 @@
         :disabled="availableTotal === 0"
         :aria-label="'Solicitar préstamo intersede de ' + work.title"
         :class="[
-          'py-3 px-3 min-h-[44px] rounded-xl text-xs font-semibold transition-all flex items-center justify-center gap-1.5 border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7D3B28]',
+          'w-full sm:w-auto sm:shrink-0 py-2 px-3 min-h-[44px] sm:min-h-[38px] rounded-xl text-xs font-medium transition-all flex items-center justify-center gap-1.5 whitespace-nowrap border focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7D3B28]',
           availableTotal > 0 
             ? 'bg-[#F2E4DE] hover:bg-[#EAD5CD] text-[#7D3B28] border-[#C47055]/40' 
             : 'bg-[#EBE5D8] text-[#7D8D81] border-[#E2DAC8] cursor-not-allowed opacity-50'
         ]"
         title="Solicitar préstamo entre sedes"
       >
-        <Truck class="w-3.5 h-3.5" />
-        <span>Préstamo intersede</span>
+        <Truck class="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
+        <span>Intersede</span>
       </button>
     </div>
   </div>
