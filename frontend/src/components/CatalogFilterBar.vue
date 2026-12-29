@@ -1,9 +1,9 @@
 <template>
-  <div class="space-y-4" role="search" aria-label="Buscador y filtros del catálogo bibliográfico">
+  <div class="space-y-2.5" role="search" aria-label="Buscador y filtros del catálogo bibliográfico">
     <!-- Main High-Speed Search Form (Flex row so input never collides with right controls) -->
     <form
       @submit.prevent="handleSearchSubmit"
-      class="min-h-[56px] bg-[#FDFBF7] rounded-2xl border-2 border-[#D8CEBC] focus-within:border-[#2D5A3F] focus-within:ring-4 focus-within:ring-[#2D5A3F]/10 shadow-[0_8px_30px_rgba(28,36,30,0.06)] flex items-center gap-2 pl-3.5 pr-2 py-1.5 transition-all"
+      class="min-h-[48px] bg-[#FDFBF7] rounded-xl border-2 border-[#D8CEBC] focus-within:border-[#2D5A3F] focus-within:ring-4 focus-within:ring-[#2D5A3F]/10 shadow-[0_6px_24px_rgba(28,36,30,0.05)] flex items-center gap-2 pl-3.5 pr-1.5 py-1 transition-all"
     >
       <Search class="w-5 h-5 text-[#6E7B72] shrink-0 stroke-[1.75]" aria-hidden="true" />
       <label for="catalog-search-input" class="sr-only">Buscar por título, autoría, materia o signatura</label>
@@ -47,26 +47,26 @@
         <button
           type="submit"
           aria-label="Ejecutar búsqueda en catálogo"
-          class="bg-[#2D5A3F] hover:bg-[#1E3E2B] text-[#FAF8F2] px-4 sm:px-6 h-10 min-h-[40px] font-semibold rounded-xl shadow-sm flex items-center justify-center text-xs sm:text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2D5A3F]"
+          class="bg-[#2D5A3F] hover:bg-[#1E3E2B] text-[#FAF8F2] px-4 sm:px-5 h-9 min-h-[36px] font-semibold rounded-lg shadow-sm flex items-center justify-center text-xs sm:text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#2D5A3F]"
         >
           <span>Buscar</span>
         </button>
       </div>
     </form>
 
-    <!-- Row 1: Facet Selects + Result Counter -->
-    <div class="flex flex-wrap items-center justify-between gap-3 text-xs">
-      <div class="flex flex-wrap items-center gap-2.5">
+    <!-- Row 1: Facet Selects (2-column compact row on mobile, inline on sm+) + Result Counter -->
+    <div class="flex flex-col sm:flex-row sm:flex-wrap sm:items-center justify-between gap-2 text-xs">
+      <div class="grid grid-cols-2 sm:flex sm:flex-wrap items-center gap-2 w-full sm:w-auto">
         <!-- Filter by Branch -->
-        <div class="flex items-center gap-1.5 bg-[#FAF8F3] px-3 py-2 rounded-lg border border-[#DBD2C0] focus-within:border-[#2D5A3F] focus-within:ring-2 focus-within:ring-[#2D5A3F]/15 min-h-[44px] transition-all">
+        <div class="flex items-center gap-1.5 bg-[#FAF8F3] px-2.5 py-1.5 rounded-lg border border-[#DBD2C0] focus-within:border-[#2D5A3F] focus-within:ring-2 focus-within:ring-[#2D5A3F]/15 min-h-[40px] sm:min-h-[38px] min-w-0 transition-all">
           <Building2 class="w-3.5 h-3.5 text-[#2D5A3F] stroke-[1.5] shrink-0" aria-hidden="true" />
-          <label for="filter-branch-select" class="text-[#7D8D81] font-medium text-xs shrink-0">Sede:</label>
+          <label for="filter-branch-select" class="hidden sm:inline text-[#7D8D81] font-medium text-xs shrink-0">Sede:</label>
           <select
             id="filter-branch-select"
             :value="selectedBranch"
             @change="$emit('update:selectedBranch', $event.target.value)"
             aria-label="Filtrar catálogo por sede de la red"
-            class="bg-transparent text-[#1C241E] font-medium focus:outline-none cursor-pointer text-base md:text-xs"
+            class="w-full sm:w-auto min-w-0 bg-transparent text-[#1C241E] font-medium focus:outline-none cursor-pointer text-xs truncate"
           >
             <option value="all">Todas las Sedes</option>
             <option v-for="branch in branches" :key="branch.id" :value="branch.id">
@@ -76,15 +76,15 @@
         </div>
 
         <!-- Filter by Availability Status -->
-        <div class="flex items-center gap-1.5 bg-[#FAF8F3] px-3 py-2 rounded-lg border border-[#DBD2C0] focus-within:border-[#2D5A3F] focus-within:ring-2 focus-within:ring-[#2D5A3F]/15 min-h-[44px] transition-all">
+        <div class="flex items-center gap-1.5 bg-[#FAF8F3] px-2.5 py-1.5 rounded-lg border border-[#DBD2C0] focus-within:border-[#2D5A3F] focus-within:ring-2 focus-within:ring-[#2D5A3F]/15 min-h-[40px] sm:min-h-[38px] min-w-0 transition-all">
           <CheckCircle2 class="w-3.5 h-3.5 text-[#3E6B48] stroke-[1.5] shrink-0" aria-hidden="true" />
-          <label for="filter-status-select" class="text-[#7D8D81] font-medium text-xs shrink-0">Estado:</label>
+          <label for="filter-status-select" class="hidden sm:inline text-[#7D8D81] font-medium text-xs shrink-0">Estado:</label>
           <select
             id="filter-status-select"
             :value="selectedStatus"
             @change="$emit('update:selectedStatus', $event.target.value)"
             aria-label="Filtrar catálogo por estado de disponibilidad"
-            class="bg-transparent text-[#1C241E] font-medium focus:outline-none cursor-pointer text-base md:text-xs"
+            class="w-full sm:w-auto min-w-0 bg-transparent text-[#1C241E] font-medium focus:outline-none cursor-pointer text-xs truncate"
           >
             <option value="all">Todos los Estados</option>
             <option value="Disponible">Disponible</option>
@@ -118,15 +118,15 @@
       </div>
     </div>
 
-    <!-- Row 2: Subject Quick Filter Chips (available on all viewports: scrollable on mobile, wrapped on sm+) -->
+    <!-- Row 2: Subject Quick Filter Chips (available on all viewports: scrollable on mobile, compact single-row on desktop) -->
     <div
       v-if="subjects && subjects.length > 0"
-      class="subject-chips flex items-center gap-1.5 overflow-x-auto sm:overflow-visible sm:flex-wrap no-scrollbar py-0.5 text-xs"
+      class="subject-chips flex items-center gap-1 sm:gap-1.5 overflow-x-auto sm:overflow-visible sm:flex-wrap no-scrollbar py-0.5 text-xs"
       role="group"
       aria-label="Filtro rápido por materia"
     >
-      <span class="inline-flex items-center gap-1 text-[#3C4A40] font-semibold mr-1 shrink-0">
-        <Tag class="w-3.5 h-3.5 text-[#9E4E36] stroke-[1.75]" aria-hidden="true" />
+      <span class="inline-flex items-center gap-1 text-[#3C4A40] font-semibold text-[11px] mr-0.5 shrink-0">
+        <Tag class="w-3 h-3 text-[#9E4E36] stroke-[1.75]" aria-hidden="true" />
         <span>Materias:</span>
       </span>
       <button
@@ -137,7 +137,7 @@
         :aria-pressed="activeSubjects.includes(subject)"
         :aria-label="'Filtrar por materia ' + subject"
         :class="[
-          'px-2.5 py-1.5 min-h-[32px] rounded-md text-[11px] font-semibold transition-all border shadow-2xs shrink-0 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7D3B28]',
+          'px-2 py-1 min-h-[28px] rounded-md text-[10.5px] font-semibold leading-tight transition-all border shadow-2xs shrink-0 whitespace-nowrap focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7D3B28]',
           activeSubjects.includes(subject)
             ? 'bg-[#9E4E36] text-[#F9F6F0] border-[#7D3B28]'
             : 'bg-[#F2E4DE] text-[#7D3B28] border-[#C47055]/40 hover:bg-[#E8D5CE]'

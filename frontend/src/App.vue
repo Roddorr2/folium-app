@@ -18,7 +18,7 @@
     />
 
     <!-- Main Container -->
-    <main class="flex-1 app-container py-8">
+    <main class="flex-1 app-container py-5 sm:py-6">
       <!-- Portal 1: Vista de Clientes / Lectores -->
       <ReaderPortal 
         v-if="activePortal === 'reader'"
