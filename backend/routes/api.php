@@ -22,8 +22,9 @@ Route::prefix('v1')->group(function () {
     // OPTIONS Preflight handling for CORS
     Route::options('/{any}', [WorkController::class, 'options'])->where('any', '.*');
 
-    // Public Auth & Login Endpoints
+    // Public Auth & Registration Endpoints
     Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:login');
+    Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:register');
 
     // Public Catalog & Works REST Endpoints
     Route::get('/works', [WorkController::class, 'index']);
