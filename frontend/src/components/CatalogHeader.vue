@@ -57,9 +57,14 @@
 
       <!-- Zona Derecha: Contexto y Sesión -->
       <div class="flex items-center gap-1 sm:gap-3 shrink-0 min-w-0">
-        <!-- Selector de Sucursal (Compacto y responsivo con ancho inteligente) -->
-        <div class="flex items-center bg-[#FAF7F0] rounded-lg border border-[#E2DAC8] px-1.5 sm:px-2.5 py-1 sm:py-1.5 text-xs text-[#1C241E] shadow-xs max-w-[100px] xs:max-w-[125px] sm:max-w-[180px] lg:max-w-[210px] min-w-0">
-          <MapPin class="w-3.5 h-3.5 text-[#2D5A3F] mr-1 sm:mr-1.5 shrink-0 stroke-[1.5]" />
+        <!-- Selector de Sucursal (Compacto y legible: ciudad corta en móvil, nombre completo en sm+) -->
+        <div class="relative flex items-center bg-[#FAF7F0] rounded-lg border border-[#E2DAC8] focus-within:border-[#2D5A3F] focus-within:ring-2 focus-within:ring-[#2D5A3F]/15 px-2 sm:px-2.5 py-1.5 text-xs text-[#1C241E] shadow-xs sm:max-w-[190px] lg:max-w-[220px] min-w-0 transition-all">
+          <MapPin class="w-3.5 h-3.5 text-[#2D5A3F] mr-1 sm:mr-1.5 shrink-0 stroke-[1.75]" aria-hidden="true" />
+          <!-- Mobile compact display (never truncates mid-word) -->
+          <span class="sm:hidden inline-flex items-center gap-0.5 font-semibold text-[11px] text-[#1C241E] whitespace-nowrap pointer-events-none">
+            <span>{{ currentBranchShortLabel }}</span>
+            <ChevronDown class="w-3 h-3 text-[#66756A] shrink-0" aria-hidden="true" />
+          </span>
           <div class="flex flex-col min-w-0">
             <label for="header-branch-select" class="hidden lg:block text-[8px] uppercase tracking-wider text-[#7D8D81] font-semibold leading-tight">Sucursal</label>
             <select 
@@ -67,7 +72,7 @@
               :value="currentBranchId" 
               @change="$emit('change-branch', Number($event.target.value))"
               aria-label="Sucursal habitual de preferencia"
-              class="bg-transparent font-semibold text-[#1C241E] focus:outline-none cursor-pointer text-[10px] sm:text-xs truncate max-w-[65px] xs:max-w-[85px] sm:max-w-[140px] lg:max-w-[170px] pr-0.5"
+              class="absolute inset-0 w-full h-full opacity-0 sm:static sm:w-auto sm:h-auto sm:opacity-100 bg-transparent font-semibold text-[#1C241E] focus:outline-none cursor-pointer text-xs truncate sm:max-w-[145px] lg:max-w-[175px] pr-0.5"
             >
               <option v-for="branch in branches" :key="branch.id" :value="branch.id" class="bg-[#F9F6F0] text-[#1C241E]">
                 {{ branch.name }}
@@ -217,7 +222,7 @@
 
 <script setup>
 import { ref, computed } from 'vue';
-import { Feather, MapPin, BookOpen, UserCheck, LogOut, Bell } from 'lucide-vue-next';
+import { Feather, MapPin, BookOpen, UserCheck, LogOut, Bell, ChevronDown } from 'lucide-vue-next';
 
 const props = defineProps({
   branches: { type: Array, required: true },
@@ -239,6 +244,14 @@ defineEmits([
 ]);
 
 const isNotificationsOpen = ref(false);
+
+const currentBranchShortLabel = computed(() => {
+  const active = (props.branches || []).find(b => Number(b.id) === Number(props.currentBranchId));
+  if (!active) return 'Sede';
+  if (active.city) return active.city;
+  const cleaned = String(active.name || '').replace(/^Sede\s+/i, '').trim();
+  return cleaned.split(/\s+/)[0] || 'Sede';
+});
 
 const userShortLabel = computed(() => {
   if (!props.currentUser) return '';

@@ -1,15 +1,15 @@
 <template>
-  <div class="space-y-8 sm:space-y-10">
+  <div class="space-y-4 sm:space-y-5 lg:space-y-6">
     <!-- Editorial Hero Section -->
-    <section class="text-center max-w-3xl mx-auto space-y-3 sm:space-y-4 pt-2 sm:pt-4 px-2">
-      <h2 class="font-serif font-bold text-3xl sm:text-4xl md:text-5xl lg:text-6xl text-[#152219] leading-[1.18] tracking-tight">
+    <section class="text-center max-w-5xl mx-auto pt-1 sm:pt-4 lg:pt-7 pb-0.5 sm:pb-2 lg:pb-3 px-2">
+      <h2 class="font-serif font-bold text-3xl sm:text-4xl lg:text-[54px] xl:text-6xl text-[#152219] leading-[1.1] tracking-tight">
         El Archivo Vivo de Nuestra Red
-        <span class="font-serif italic font-medium text-xl sm:text-2xl md:text-3xl text-[#2D5A3F] mt-1.5 sm:mt-2 block">
+        <span class="font-serif italic font-medium text-xl lg:text-2xl text-[#2D5A3F] mt-2 block">
           Catálogo Colectivo &amp; Fondo Bibliográfico
         </span>
       </h2>
 
-      <p class="text-[#3C4A40] text-sm sm:text-base md:text-lg max-w-2xl mx-auto leading-relaxed mt-3 sm:mt-4 font-sans">
+      <p class="text-[#3C4A40] text-sm sm:text-base lg:text-[17px] max-w-2xl mx-auto leading-relaxed mt-3 font-sans">
         Consulta volúmenes, ediciones históricas y ejemplares disponibles para préstamo en sala o traslado intersede entre nuestras {{ branches.length || 4 }} sucursales.
       </p>
     </section>
@@ -25,10 +25,9 @@
     />
 
     <!-- Lithographic Ornamental Divider -->
-    <div class="border-t border-[#DFD6C4] w-full relative my-6 sm:my-10 flex items-center justify-center">
-      <div class="relative px-4 bg-[#F9F6F0] text-[#2D5A3F] text-sm select-none font-serif flex items-center gap-2">
-        <span>❖</span>
-      </div>
+    <div class="relative flex items-center justify-center py-1 sm:py-2" aria-hidden="true">
+      <div class="border-t border-[#DFD6C4] w-full"></div>
+      <span class="absolute px-3.5 bg-[#F9F6F0] text-[#2D5A3F] text-sm leading-none select-none font-serif">❖</span>
     </div>
 
     <!-- Filter & Search Controls -->
@@ -103,10 +102,10 @@
     </section>
 
     <!-- Works Grid -->
-    <section id="catalog-results" class="space-y-6 scroll-mt-24">
+    <section id="catalog-results" class="pt-0.5 sm:pt-1 space-y-3.5 scroll-mt-24">
       <div class="flex items-center justify-between">
-        <h3 class="text-xl font-bold font-serif text-[#1C241E] flex items-center gap-2">
-          <BookOpen class="w-5 h-5 text-[#2D5A3F]" />
+        <h3 class="text-lg sm:text-xl font-bold font-serif text-[#1C241E] flex items-center gap-2">
+          <BookOpen class="w-4 h-4 sm:w-5 sm:h-5 text-[#2D5A3F]" />
           <span>Obras y Acervo Bibliográfico</span>
         </h3>
       </div>
