@@ -30,6 +30,7 @@
 | RF3.1 | Autenticación basada en Tokens | Tokens emitidos Sanctum/JWT revocables | Infrastructure / Security | Alta |
 | RF3.2 | Roles y Permisos Granulares | Roles: Admin, Catalogador, Bibliotecario, Lector, Bibliotecario Red | `RoleRepositoryInterface` | Alta |
 | RF3.3 | Modelo Relacional de Usuarios y Roles | Tablas `roles` y `users` ligadas por `role_id` y `branch_id` | Database / Core | Alta |
+| RF3.4 | Autorregistro Público de Lectores | Endpoint público `POST /api/v1/auth/register` protegido por rate limit (`throttle:register`), con `name`, `email` único, `dni` obligatorio y único, `branch_id` obligatorio y contraseña confirmada (`min:6`). Fuerza el rol `reader` en servidor (ignora `role_id` del cliente). En el OPAC, las acciones de préstamo, reserva o traslado ILL sin sesión redirigen al modal de registro/acceso y reanudan la acción tras autenticarse. | `AuthController` / Sanctum / OPAC UI | Alta |
 
 ---
 

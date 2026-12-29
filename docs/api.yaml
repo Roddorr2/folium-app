@@ -843,6 +843,74 @@ components:
           example: ESTANTE-A01
 
 paths:
+  /auth/register:
+    post:
+      tags: [Autenticación]
+      summary: Registrar una nueva cuenta de lector y obtener token Sanctum
+      description: Endpoint público protegido por `throttle:register`. Requiere `dni` único y `branch_id` válido. Ignora cualquier `role_id` enviado y asigna siempre el rol `reader`.
+      operationId: registerReader
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [name, email, dni, branch_id, password, password_confirmation]
+              properties:
+                name:
+                  type: string
+                  maxLength: 255
+                  example: Ana Torres
+                email:
+                  type: string
+                  format: email
+                  maxLength: 255
+                  example: ana.torres@example.com
+                dni:
+                  type: string
+                  maxLength: 20
+                  example: "45678912"
+                branch_id:
+                  type: integer
+                  example: 1
+                password:
+                  type: string
+                  format: password
+                  minLength: 6
+                  example: secret123
+                password_confirmation:
+                  type: string
+                  format: password
+                  minLength: 6
+                  example: secret123
+      responses:
+        '201':
+          description: Cuenta de lector creada exitosamente
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  status:
+                    type: string
+                    example: created
+                  message:
+                    type: string
+                    example: Cuenta de lector creada exitosamente.
+                  token:
+                    type: string
+                    example: 1|laravel_sanctum_token_example
+                  user:
+                    $ref: '#/components/schemas/UserDetailResource'
+        '422':
+          description: Datos inválidos o correo/DNI ya registrados
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          description: Demasiados intentos de registro desde la misma IP
+
   /auth/login:
     post:
       tags: [Autenticación]
