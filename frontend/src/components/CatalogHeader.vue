@@ -160,23 +160,23 @@
             type="button"
             @click="$emit('logout')"
             class="px-2 sm:px-3 py-1 sm:py-1.5 rounded-lg sm:rounded-xl bg-[#F5EFEB] hover:bg-[#EBE4D5] text-[#8C433E] text-xs font-bold border border-[#8C433E]/20 transition-all min-h-[30px] sm:min-h-[34px] flex items-center justify-center gap-1 shrink-0 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#8C433E]"
-            aria-label="Cerrar sesión de personal"
-            title="Cerrar sesión de personal"
+            aria-label="Cerrar sesión"
+            title="Cerrar sesión"
           >
             <LogOut class="w-3.5 h-3.5 shrink-0" />
             <span class="hidden lg:inline">Salir</span>
           </button>
         </div>
 
-        <!-- Discrete Staff Login Link -->
+        <!-- Login / Reader Sign-Up Link -->
         <button 
           v-else
           type="button"
           @click="$emit('open-login')"
-          class="text-[#6E7B72] hover:text-[#1C241E] text-xs font-sans underline-offset-4 hover:underline transition-colors flex items-center gap-1 min-h-[32px] sm:min-h-[36px] px-1.5 sm:px-2 shrink-0 whitespace-nowrap"
-          aria-label="Acceder al área de personal"
+          class="text-[#2D5A3F] hover:text-[#224430] text-xs font-sans font-semibold underline-offset-4 hover:underline transition-colors flex items-center gap-1 min-h-[32px] sm:min-h-[36px] px-1.5 sm:px-2 shrink-0 whitespace-nowrap"
+          aria-label="Iniciar sesión o registrarse"
         >
-          <span class="hidden sm:inline">Acceso </span><span>Personal</span>
+          <span>Iniciar Sesión</span>
         </button>
       </div>
 
