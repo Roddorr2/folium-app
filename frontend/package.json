@@ -8,7 +8,9 @@
     "build": "vite build",
     "preview": "vite preview",
     "test": "vitest run",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "test:bruno": "node -e \"require('child_process').execFileSync('npx',['@usebruno/cli','run','-r','--env','Local','--env-var','authPassword='+(process.env.FOLIUM_DEMO_PASSWORD||'')],{cwd:'../bruno',stdio:'inherit',shell:true})\"",
+    "test:bruno:prod": "node -e \"require('child_process').execFileSync('npx',['@usebruno/cli','run','-r','--env','\\\"Railway Production\\\"','--env-var','authPassword='+(process.env.FOLIUM_DEMO_PASSWORD||'')],{cwd:'../bruno',stdio:'inherit',shell:true})\""
   },
   "dependencies": {
     "lucide-vue-next": "^0.344.0",

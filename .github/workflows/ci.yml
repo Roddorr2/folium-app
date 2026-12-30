@@ -1,0 +1,95 @@
+name: CI Pipeline (ISO 27001 A.8.25 / A.8.29)
+
+on:
+  push:
+    branches:
+      - develop
+      - main
+  pull_request:
+    branches:
+      - develop
+      - main
+
+jobs:
+  backend:
+    name: Backend (PHP 8.3 + OpenAPI + Pint + Pest)
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup PHP 8.3
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: mbstring, xml, ctype, json, pdo, pdo_sqlite, sqlite3
+          tools: composer:v2
+          coverage: none
+
+      - name: Validate OpenAPI YAML & Parity (docs/api.yaml === backend/public/api.yaml)
+        run: |
+          python3 - <<'PY'
+          import yaml
+
+          with open('docs/api.yaml', 'rb') as f:
+              docs_bytes = f.read()
+          with open('backend/public/api.yaml', 'rb') as f:
+              public_bytes = f.read()
+
+          docs_spec = yaml.safe_load(docs_bytes)
+          public_spec = yaml.safe_load(public_bytes)
+
+          assert isinstance(docs_spec, dict) and str(docs_spec.get('openapi', '')).startswith('3.'), 'Invalid OpenAPI version in docs/api.yaml'
+          assert isinstance(public_spec, dict) and str(public_spec.get('openapi', '')).startswith('3.'), 'Invalid OpenAPI version in backend/public/api.yaml'
+          assert docs_spec == public_spec, 'Semantic mismatch between docs/api.yaml and backend/public/api.yaml'
+          print(f"OpenAPI valid and synced: {docs_spec['info']['title']} v{docs_spec['info']['version']}")
+          PY
+
+      - name: Install Composer Dependencies
+        working-directory: ./backend
+        run: composer install --no-interaction --prefer-dist --optimize-autoloader
+
+      - name: Prepare Environment & SQLite Database
+        working-directory: ./backend
+        run: |
+          cp .env.example .env
+          php artisan key:generate --ansi
+          touch database/database.sqlite
+
+      - name: Run Laravel Pint (Style Check)
+        working-directory: ./backend
+        env:
+          XDEBUG_MODE: 'off'
+        run: ./vendor/bin/pint --test
+
+      - name: Run Pest Test Suite
+        working-directory: ./backend
+        run: ./vendor/bin/pest
+
+  frontend:
+    name: Frontend (Node 22 + Vitest + Vite Build)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ./frontend
+
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: 'npm'
+          cache-dependency-path: ./frontend/package-lock.json
+
+      - name: Install NPM Dependencies
+        run: npm ci
+
+      - name: Run Vitest Unit Tests
+        run: npm run test
+
+      - name: Build Production SPA Bundle
+        run: npm run build

@@ -1,0 +1,23 @@
+meta {
+  name: Receive Transfer
+  type: http
+  seq: 3
+}
+
+post {
+  url: {{baseUrl}}/transfers/{{transferId}}/receive
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "shelf_location": "ESTANTE-ILL-01"
+  }
+}
+
+tests {
+  test("Status is 200 or 404/409", function() {
+    expect([200, 404, 409]).to.include(res.status);
+  });
+}

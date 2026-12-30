@@ -1,0 +1,32 @@
+meta {
+  name: Initiate Transfer (ILL)
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/transfers
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "item_id": {{itemId}},
+    "destination_branch_id": 2,
+    "reason": "ill_request"
+  }
+}
+
+script:post-response {
+  const id = res.body?.data?.id ?? res.body?.id;
+  if (id) {
+    bru.setEnvVar("transferId", String(id));
+  }
+}
+
+tests {
+  test("Status is 201 or 409/422 depending on item state", function() {
+    expect([201, 409, 422]).to.include(res.status);
+  });
+}

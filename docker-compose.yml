@@ -28,6 +28,27 @@ services:
       retries: 5
       start_period: 15s
 
+  meilisearch:
+    image: getmeili/meilisearch:v1.12
+    container_name: folium-meilisearch
+    restart: unless-stopped
+    environment:
+      MEILI_NO_ANALYTICS: "true"
+      MEILI_ENV: "${MEILI_ENV:-development}"
+      MEILI_MASTER_KEY: "${MEILISEARCH_KEY:-}"
+    ports:
+      - "7700:7700"
+    volumes:
+      - folium-meilisearch-data:/meili_data
+    networks:
+      - folium-network
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:7700/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+
   backend:
     build:
       context: ./backend
@@ -36,13 +57,21 @@ services:
     restart: unless-stopped
     env_file:
       - ./backend/.env
+    environment:
+      APP_ENV: production
+      APP_DEBUG: "false"
+      DB_HOST: mysql
+      SEARCH_DRIVER: meilisearch
+      MEILISEARCH_HOST: http://meilisearch:7700
+      MEILISEARCH_INDEX: works
     ports:
       - "${APP_PORT}:8000"
     volumes:
-      - ./backend:/var/www/html
       - ./docs:/var/www/docs:ro
     depends_on:
       mysql:
+        condition: service_healthy
+      meilisearch:
         condition: service_healthy
     networks:
       - folium-network
@@ -66,6 +95,8 @@ services:
 
 volumes:
   folium-mysql-data:
+    driver: local
+  folium-meilisearch-data:
     driver: local
 
 networks:

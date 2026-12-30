@@ -1,0 +1,24 @@
+meta {
+  name: Update Expression
+  type: http
+  seq: 8
+}
+
+put {
+  url: {{baseUrl}}/expressions/{{createdExpressionId}}
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "type": "Texto Impreso Revisado",
+    "revision_year": 1964
+  }
+}
+
+tests {
+  test("Status is 200 on expression update", function() {
+    expect(res.status).to.equal(200);
+  });
+}

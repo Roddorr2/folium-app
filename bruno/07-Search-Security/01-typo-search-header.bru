@@ -1,0 +1,25 @@
+meta {
+  name: Typo-Tolerant Search (X-Search-Engine)
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/works?q=Soledd
+  body: none
+  auth: none
+}
+
+tests {
+  test("Status is 200 and exposes X-Search-Engine header", function() {
+    expect(res.status).to.equal(200);
+    const engine = res.getHeader("x-search-engine") || res.headers["x-search-engine"];
+    expect(engine).to.be.a("string");
+    expect(engine.length).to.be.greaterThan(0);
+  });
+
+  test("Baseline security headers are present", function() {
+    expect(res.getHeader("x-content-type-options") || res.headers["x-content-type-options"]).to.equal("nosniff");
+    expect(res.getHeader("x-frame-options") || res.headers["x-frame-options"]).to.equal("DENY");
+  });
+}

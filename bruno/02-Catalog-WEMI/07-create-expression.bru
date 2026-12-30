@@ -1,0 +1,33 @@
+meta {
+  name: Create Expression
+  type: http
+  seq: 7
+}
+
+post {
+  url: {{baseUrl}}/works/{{createdWorkId}}/expressions
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "language_id": 1,
+    "type": "Texto Impreso",
+    "revision_year": 1963,
+    "description": "Expresión creada vía Bruno"
+  }
+}
+
+script:post-response {
+  const id = res.body?.data?.id ?? res.body?.id;
+  if (id) {
+    bru.setEnvVar("createdExpressionId", String(id));
+  }
+}
+
+tests {
+  test("Status is 201 and returns expression", function() {
+    expect(res.status).to.equal(201);
+  });
+}

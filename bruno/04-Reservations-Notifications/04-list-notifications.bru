@@ -1,0 +1,26 @@
+meta {
+  name: List Notifications
+  type: http
+  seq: 4
+}
+
+get {
+  url: {{baseUrl}}/notifications
+  body: none
+  auth: inherit
+}
+
+script:post-response {
+  const list = res.body?.data || res.body;
+  if (Array.isArray(list) && list.length > 0 && list[0].id) {
+    bru.setEnvVar("notificationId", String(list[0].id));
+  }
+}
+
+tests {
+  test("Status is 200 and returns notifications array", function() {
+    expect(res.status).to.equal(200);
+    const list = res.body?.data || res.body;
+    expect(Array.isArray(list)).to.equal(true);
+  });
+}

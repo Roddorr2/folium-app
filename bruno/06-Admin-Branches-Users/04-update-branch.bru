@@ -1,0 +1,24 @@
+meta {
+  name: Update Branch
+  type: http
+  seq: 4
+}
+
+put {
+  url: {{baseUrl}}/branches/{{createdBranchId}}
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "name": "Sede Bruno Test Actualizada",
+    "city": "Arequipa"
+  }
+}
+
+tests {
+  test("Status is 200 on branch update", function() {
+    expect(res.status).to.equal(200);
+  });
+}

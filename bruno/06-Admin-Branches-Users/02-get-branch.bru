@@ -1,0 +1,20 @@
+meta {
+  name: Get Branch Detail
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/branches/{{branchId}}
+  body: none
+  auth: none
+}
+
+tests {
+  test("Status is 200 and returns branch detail", function() {
+    expect(res.status).to.equal(200);
+    const branch = res.body?.data || res.body;
+    expect(branch).to.have.property("id");
+    expect(branch).to.have.property("name");
+  });
+}

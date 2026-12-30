@@ -1,0 +1,17 @@
+meta {
+  name: Unauthenticated Access Check (401)
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/auth/me
+  body: none
+  auth: none
+}
+
+tests {
+  test("Protected endpoint rejects unauthenticated request with 401", function() {
+    expect(res.status).to.equal(401);
+  });
+}

@@ -1,0 +1,32 @@
+meta {
+  name: Create Single Item
+  type: http
+  seq: 11
+}
+
+post {
+  url: {{baseUrl}}/manifestations/{{createdManifestationId}}/items
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "branch_id": {{branchId}},
+    "barcode": "BRU-TEST-001",
+    "shelf_location": "ESTANTE-B01"
+  }
+}
+
+script:post-response {
+  const id = res.body?.data?.id ?? res.body?.id;
+  if (id) {
+    bru.setEnvVar("createdItemId", String(id));
+  }
+}
+
+tests {
+  test("Status is 201 and returns item", function() {
+    expect(res.status).to.equal(201);
+  });
+}

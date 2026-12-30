@@ -1,0 +1,17 @@
+meta {
+  name: Delete Work
+  type: http
+  seq: 17
+}
+
+delete {
+  url: {{baseUrl}}/works/{{createdWorkId}}
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("Status is 200 or 204 on work delete", function() {
+    expect([200, 204]).to.include(res.status);
+  });
+}

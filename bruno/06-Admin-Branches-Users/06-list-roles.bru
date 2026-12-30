@@ -1,0 +1,19 @@
+meta {
+  name: List Roles
+  type: http
+  seq: 6
+}
+
+get {
+  url: {{baseUrl}}/roles
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("Status is 200 and returns roles array", function() {
+    expect(res.status).to.equal(200);
+    const list = res.body?.data || res.body;
+    expect(Array.isArray(list)).to.equal(true);
+  });
+}

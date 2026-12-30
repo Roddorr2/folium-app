@@ -1,0 +1,23 @@
+meta {
+  name: Update User
+  type: http
+  seq: 9
+}
+
+put {
+  url: {{baseUrl}}/users/{{createdUserId}}
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "name": "Usuario Bruno Test Actualizado"
+  }
+}
+
+tests {
+  test("Status is 200", function() {
+    expect(res.status).to.equal(200);
+  });
+}

@@ -1,0 +1,32 @@
+meta {
+  name: Login - Reader
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/auth/login
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "email": "{{readerEmail}}",
+    "password": "{{authPassword}}"
+  }
+}
+
+script:post-response {
+  if (res.status === 200 && res.body && res.body.token) {
+    bru.setEnvVar("readerToken", res.body.token);
+  }
+}
+
+tests {
+  test("Status is 200 and role is reader", function() {
+    expect(res.status).to.equal(200);
+    expect(res.body.token).to.be.a("string");
+    expect(res.body.user.role.key).to.equal("reader");
+  });
+}

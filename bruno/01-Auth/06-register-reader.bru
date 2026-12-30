@@ -1,0 +1,28 @@
+meta {
+  name: Register Reader
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/auth/register
+  body: json
+  auth: none
+}
+
+body:json {
+  {
+    "name": "Lector de Prueba Bruno",
+    "email": "bruno.reader@folium.org",
+    "password": "{{authPassword}}",
+    "password_confirmation": "{{authPassword}}",
+    "dni": "99887766",
+    "branch_id": 1
+  }
+}
+
+tests {
+  test("Status is 201 or 422 if already registered", function() {
+    expect([201, 422]).to.include(res.status);
+  });
+}

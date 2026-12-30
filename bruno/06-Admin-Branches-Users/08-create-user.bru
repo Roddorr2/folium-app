@@ -1,0 +1,35 @@
+meta {
+  name: Create User
+  type: http
+  seq: 8
+}
+
+post {
+  url: {{baseUrl}}/users
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "name": "Usuario Bruno Test",
+    "email": "bruno.user@folium.org",
+    "password": "{{authPassword}}",
+    "dni": "88776655",
+    "role_id": 5,
+    "branch_id": 1
+  }
+}
+
+script:post-response {
+  const id = res.body?.data?.id ?? res.body?.id;
+  if (id) {
+    bru.setEnvVar("createdUserId", String(id));
+  }
+}
+
+tests {
+  test("Status is 201 or 422 if exists", function() {
+    expect([201, 422]).to.include(res.status);
+  });
+}

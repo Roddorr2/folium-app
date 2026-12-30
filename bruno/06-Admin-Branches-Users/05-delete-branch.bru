@@ -1,0 +1,17 @@
+meta {
+  name: Delete Branch
+  type: http
+  seq: 5
+}
+
+delete {
+  url: {{baseUrl}}/branches/{{createdBranchId}}
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("Status is 200 or 204 on branch delete", function() {
+    expect([200, 204]).to.include(res.status);
+  });
+}

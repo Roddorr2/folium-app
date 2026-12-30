@@ -1,0 +1,17 @@
+meta {
+  name: Delete User
+  type: http
+  seq: 10
+}
+
+delete {
+  url: {{baseUrl}}/users/{{createdUserId}}
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("Status is 200 or 204", function() {
+    expect([200, 204]).to.include(res.status);
+  });
+}

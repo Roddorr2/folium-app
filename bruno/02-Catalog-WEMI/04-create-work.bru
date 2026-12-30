@@ -1,0 +1,39 @@
+meta {
+  name: Create Work
+  type: http
+  seq: 4
+}
+
+post {
+  url: {{baseUrl}}/works
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "title": "Bruno Test Work - Rayuela",
+    "dewey": "863.64 C82",
+    "nature": "Novela",
+    "original_language": "Español",
+    "abstract": "Obra creada para validación de contrato API con Bruno.",
+    "authors": ["Julio Cortázar"],
+    "subjects": ["Literatura Latinoamericana"],
+    "branch_id": {{branchId}}
+  }
+}
+
+script:post-response {
+  const id = res.body?.data?.id ?? res.body?.id;
+  if (id) {
+    bru.setEnvVar("createdWorkId", String(id));
+  }
+}
+
+tests {
+  test("Status is 201 and returns created work", function() {
+    expect(res.status).to.equal(201);
+    const work = res.body?.data || res.body;
+    expect(work).to.have.property("id");
+  });
+}

@@ -1,0 +1,19 @@
+meta {
+  name: List Transfers
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/transfers
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("Status is 200 and returns transfers list", function() {
+    expect(res.status).to.equal(200);
+    const list = res.body?.data || res.body;
+    expect(Array.isArray(list)).to.equal(true);
+  });
+}

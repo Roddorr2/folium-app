@@ -1,0 +1,19 @@
+meta {
+  name: List Users
+  type: http
+  seq: 7
+}
+
+get {
+  url: {{baseUrl}}/users
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("Status is 200 and returns users array", function() {
+    expect(res.status).to.equal(200);
+    const list = res.body?.data || res.body;
+    expect(Array.isArray(list)).to.equal(true);
+  });
+}

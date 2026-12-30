@@ -1,0 +1,19 @@
+meta {
+  name: List Reservations
+  type: http
+  seq: 1
+}
+
+get {
+  url: {{baseUrl}}/reservations
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("Status is 200 and returns reservations array", function() {
+    expect(res.status).to.equal(200);
+    const list = res.body?.data || res.body;
+    expect(Array.isArray(list)).to.equal(true);
+  });
+}
