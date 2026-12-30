@@ -1,0 +1,31 @@
+meta {
+  name: Create Reservation
+  type: http
+  seq: 2
+}
+
+post {
+  url: {{baseUrl}}/reservations
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "work_id": {{workId}},
+    "pickup_branch_id": 1
+  }
+}
+
+script:post-response {
+  const id = res.body?.data?.id ?? res.body?.id;
+  if (id) {
+    bru.setEnvVar("reservationId", String(id));
+  }
+}
+
+tests {
+  test("Status is 201 or 409/422 business rule", function() {
+    expect([201, 409, 422]).to.include(res.status);
+  });
+}

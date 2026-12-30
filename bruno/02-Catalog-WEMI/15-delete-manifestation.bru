@@ -1,0 +1,17 @@
+meta {
+  name: Delete Manifestation
+  type: http
+  seq: 15
+}
+
+delete {
+  url: {{baseUrl}}/manifestations/{{createdManifestationId}}
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("Status is 200 or 204 on manifestation delete", function() {
+    expect([200, 204]).to.include(res.status);
+  });
+}

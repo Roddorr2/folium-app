@@ -1,0 +1,17 @@
+meta {
+  name: Mark All Notifications Read
+  type: http
+  seq: 6
+}
+
+post {
+  url: {{baseUrl}}/notifications/read-all
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("Status is 200", function() {
+    expect(res.status).to.equal(200);
+  });
+}

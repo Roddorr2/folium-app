@@ -1,0 +1,17 @@
+meta {
+  name: Delete Expression
+  type: http
+  seq: 16
+}
+
+delete {
+  url: {{baseUrl}}/expressions/{{createdExpressionId}}
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("Status is 200 or 204 on expression delete", function() {
+    expect([200, 204]).to.include(res.status);
+  });
+}

@@ -1,0 +1,17 @@
+meta {
+  name: Cancel Reservation
+  type: http
+  seq: 3
+}
+
+delete {
+  url: {{baseUrl}}/reservations/{{reservationId}}
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("Status is 200 or 404/409", function() {
+    expect([200, 404, 409]).to.include(res.status);
+  });
+}

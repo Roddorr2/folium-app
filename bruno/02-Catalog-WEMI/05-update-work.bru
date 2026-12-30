@@ -1,0 +1,28 @@
+meta {
+  name: Update Work
+  type: http
+  seq: 5
+}
+
+put {
+  url: {{baseUrl}}/works/{{createdWorkId}}
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "title": "Bruno Test Work - Rayuela (Edición Actualizada)",
+    "dewey": "863.64 C82",
+    "nature": "Novela",
+    "original_language": "Español",
+    "authors": ["Julio Cortázar"],
+    "subjects": ["Literatura Latinoamericana"]
+  }
+}
+
+tests {
+  test("Status is 200 on update", function() {
+    expect(res.status).to.equal(200);
+  });
+}

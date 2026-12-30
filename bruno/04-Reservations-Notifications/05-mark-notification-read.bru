@@ -1,0 +1,17 @@
+meta {
+  name: Mark Notification Read
+  type: http
+  seq: 5
+}
+
+post {
+  url: {{baseUrl}}/notifications/{{notificationId}}/read
+  body: none
+  auth: inherit
+}
+
+tests {
+  test("Status is 200 or 404 if none exists", function() {
+    expect([200, 404]).to.include(res.status);
+  });
+}

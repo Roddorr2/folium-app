@@ -57,3 +57,7 @@ frontend/yarn-debug.log*
 frontend/yarn-error.log*
 frontend/pnpm-debug.log*
 
+# Load benchmark outputs
+benchmarks/results/*
+!benchmarks/results/.gitkeep
+

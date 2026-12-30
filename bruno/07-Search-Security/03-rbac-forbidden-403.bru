@@ -1,0 +1,21 @@
+meta {
+  name: RBAC Forbidden Check (Reader -> Admin 403)
+  type: http
+  seq: 3
+}
+
+get {
+  url: {{baseUrl}}/users
+  body: none
+  auth: bearer
+}
+
+auth:bearer {
+  token: {{readerToken}}
+}
+
+tests {
+  test("Reader role is forbidden from /users with 403", function() {
+    expect(res.status).to.equal(403);
+  });
+}

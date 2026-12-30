@@ -1,0 +1,33 @@
+meta {
+  name: Create Manifestation
+  type: http
+  seq: 9
+}
+
+post {
+  url: {{baseUrl}}/expressions/{{createdExpressionId}}/manifestations
+  body: json
+  auth: inherit
+}
+
+body:json {
+  {
+    "isbn": "978-84-204-0000-1",
+    "publisher": "Editorial Sudamericana",
+    "publication_year": 1963,
+    "format": "Tapa Blanda"
+  }
+}
+
+script:post-response {
+  const id = res.body?.data?.id ?? res.body?.id;
+  if (id) {
+    bru.setEnvVar("createdManifestationId", String(id));
+  }
+}
+
+tests {
+  test("Status is 201 and returns manifestation", function() {
+    expect(res.status).to.equal(201);
+  });
+}

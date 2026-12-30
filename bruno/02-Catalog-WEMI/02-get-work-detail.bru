@@ -1,0 +1,20 @@
+meta {
+  name: Get Work Detail (WEMI)
+  type: http
+  seq: 2
+}
+
+get {
+  url: {{baseUrl}}/works/{{workId}}
+  body: none
+  auth: none
+}
+
+tests {
+  test("Status is 200 and returns WEMI detail", function() {
+    expect(res.status).to.equal(200);
+    const work = res.body?.data || res.body;
+    expect(work).to.have.property("id");
+    expect(work).to.have.property("title");
+  });
+}
