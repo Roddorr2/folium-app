@@ -37,9 +37,13 @@ k6 run -e BASE_URL=https://folium-api-production.up.railway.app/api/v1 -e VUS=20
 
 ## 4. Tabla de Métricas Registradas
 
-> **Nota:** No se registran métricas simuladas. Ejecutar `k6 run` contra un servidor activo (local Docker FrankenPHP o Railway) y completar los valores reales desde la salida de `k6`.
+> Resultados reales obtenidos desde los archivos exportados por `k6` en `benchmarks/results/`.
 
-| Entorno | Fecha | Runtime / Hardware | VUs / Duración | `GET /works` p95 | `GET /works?q=Soledd` p95 | `GET /works/{id}` p95 | Error Rate `5xx` | Estado |
-| --- | --- | --- | --- | --- | --- | --- | --- | --- |
-| Local (Docker FrankenPHP) | *Pendiente* | *Pendiente* | `20 / 30s` | *Pendiente* | *Pendiente* | *Pendiente* | *Pendiente* | ⏳ Pendiente de ejecución |
-| Railway Production | *Pendiente* | *Pendiente* | `20 / 30s` | *Pendiente* | *Pendiente* | *Pendiente* | *Pendiente* | ⏳ Pendiente de ejecución |
+| Entorno | Fecha | Archivo / VUs / Duración | `GET /works` p95 | `GET /works?q=Soledd` p95 | `GET /works/{id}` p95 | Error Rate `5xx` | Estado |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Local (Docker FrankenPHP) | 2026-12-30 | `nfr-01-local.json` (`20 VUs / 30s`, `916` reqs) | `1002.25 ms` (PASS) | `969.44 ms` (FAIL `> 300 ms`) | `889.92 ms` (PASS) | `0%` | ⚠️ Parcial (`RNF1.1` excedido en local) |
+| Railway Production | 2026-12-30 | `nfr-01-prod.json` (`20 VUs / 30s`, `1909` reqs) | `296.90 ms` (PASS) | `298.90 ms` (PASS) | `295.73 ms` (PASS) | `0%` | ✅ Cumple umbrales `20 VUs` |
+
+> **Observaciones:**
+> - Ambas ejecuciones tuvieron `0%` de respuestas `5xx` y `0%` de `http_req_failed` (`checks` 100% exitosos).
+> - El umbral `RNF1.3` de `≥ 500` usuarios simultáneos aún no ha sido probado con `k6`; estas métricas corresponden al perfil base `NFR-01` de `20 VUs`.
