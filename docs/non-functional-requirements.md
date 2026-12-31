@@ -29,7 +29,7 @@ Este documento especifica los requisitos no funcionales (RNF) de **Folium SIGB**
 
 | ID | Categoría | Métrica / Objetivo | Descripción | Estado | Evidencia / Ubicación |
 | --- | --- | --- | --- | --- | --- |
-| RNF2.1 | Technology-Agnostic Core | 100% independencia de framework | Dominio puro PHP sin importaciones directas de Eloquent o Laravel. | **Parcial** | Contratos, DTOs, eventos, excepciones y servicios principales limpios. **Excepción conocida:** `backend/app/Domain/Services/BarcodeGenerator.php` importa `App\Models\Item` y `Illuminate\Support\Facades\DB`. |
+| RNF2.1 | Technology-Agnostic Core | 100% independencia de framework | Dominio puro PHP sin importaciones directas de Eloquent o Laravel. | **Implementado** | Contratos, DTOs, eventos, excepciones y servicios en `backend/app/Domain/` sin importaciones de `Illuminate`/`Eloquent`/`App\Models` (`BarcodeGenerator` desacoplado vía `BarcodeRepositoryInterface`). |
 | RNF2.2 | Inversión de Dependencias | 0 instanciaciones directas en servicios | Todo servicio inyecta sus dependencias mediante interfaces en constructor. | **Implementado** | Bindings centralizados en `backend/app/Providers/AppServiceProvider.php`. |
 | RNF2.5 | Calidad de código y SAST (SonarQube) | Quality Gate aprobado (sin bugs/vulnerabilidades críticas) | Análisis estático de mantenibilidad (deuda técnica, duplicación, complejidad) y cobertura (`clover.xml` + `lcov.info`). | **Parcial** | Stack y configuración listos en `docker-compose.sonar.yml` y `sonar-project.properties`; falta registrar la ejecución del Quality Gate en CI o reporte adjunto (`QA-01`). |
 | RNF2.6 | Integración continua y estilo | 100% checks verdes en `develop`/`main` | Pipeline automatizado con paridad OpenAPI (`docs/api.yaml === backend/public/api.yaml`), `laravel/pint --test`, Pest, Vitest y build Vite. | **Implementado** | `.github/workflows/ci.yml`. |
@@ -72,9 +72,8 @@ Este documento especifica los requisitos no funcionales (RNF) de **Folium SIGB**
 
 ## 6. Resumen de Pendientes Prioritarios
 
-1. **RNF2.1:** desacoplar `BarcodeGenerator.php` de `DB`/`Item` mediante una interfaz de repositorio.
-2. **RNF1.1 (local):** diagnosticar por qué la búsqueda local en Docker alcanza `969.44 ms` p95 frente a `298.90 ms` en Railway.
-3. **RNF2.5:** ejecutar y documentar el primer reporte de Quality Gate de **SonarQube** con `clover.xml` y `lcov.info`.
-4. **RNF2.7:** configurar **Playwright** y automatizar los flujos críticos E2E (`E2E-01`).
-5. **RNF3.5:** ejecutar escaneo Baseline/Active con **OWASP ZAP** (`SEC-01`) y registrar resultados.
-6. **RNF1.3 / RNF1.4 / RNF3.1 / RNF3.2:** evaluar caché de dominio, prueba `k6` de mayor concurrencia, colas asíncronas (`ShouldQueue`) y WebSockets reales para fases posteriores.
+1. **RNF1.1 (local):** diagnosticar por qué la búsqueda local en Docker alcanza `969.44 ms` p95 frente a `298.90 ms` en Railway.
+2. **RNF2.5:** ejecutar y documentar el primer reporte de Quality Gate de **SonarQube** con `clover.xml` y `lcov.info`.
+3. **RNF2.7:** configurar **Playwright** y automatizar los flujos críticos E2E (`E2E-01`).
+4. **RNF3.5:** ejecutar escaneo Baseline/Active con **OWASP ZAP** (`SEC-01`) y registrar resultados.
+5. **RNF1.3 / RNF1.4 / RNF3.1 / RNF3.2:** evaluar caché de dominio, prueba `k6` de mayor concurrencia, colas asíncronas (`ShouldQueue`) y WebSockets reales para fases posteriores.

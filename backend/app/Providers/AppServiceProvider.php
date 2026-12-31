@@ -2,6 +2,7 @@
 
 namespace App\Providers;
 
+use App\Domain\Contracts\BarcodeRepositoryInterface;
 use App\Domain\Contracts\CirculationRepositoryInterface;
 use App\Domain\Contracts\NotifierInterface;
 use App\Domain\Contracts\ReservationRepositoryInterface;
@@ -14,6 +15,7 @@ use App\Domain\Services\TransferService;
 use App\Domain\Strategies\InterBranchTransfer;
 use App\Domain\Strategies\SameBranchTransfer;
 use App\Infrastructure\Notifications\DatabaseNotifier;
+use App\Infrastructure\Persistence\EloquentBarcodeRepository;
 use App\Infrastructure\Persistence\EloquentCirculationRepository;
 use App\Infrastructure\Persistence\EloquentReservationRepository;
 use App\Infrastructure\Persistence\EloquentTransferRepository;
@@ -44,6 +46,7 @@ class AppServiceProvider extends ServiceProvider
      */
     public function register(): void
     {
+        $this->app->bind(BarcodeRepositoryInterface::class, EloquentBarcodeRepository::class);
         $this->app->bind(WorkRepositoryInterface::class, EloquentWorkRepository::class);
         $this->app->bind(CirculationRepositoryInterface::class, EloquentCirculationRepository::class);
         $this->app->bind(TransferRepositoryInterface::class, EloquentTransferRepository::class);
