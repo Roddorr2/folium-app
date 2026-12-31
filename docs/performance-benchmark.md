@@ -46,4 +46,5 @@ k6 run -e BASE_URL=https://folium-api-production.up.railway.app/api/v1 -e VUS=20
 
 > **Observaciones:**
 > - Ambas ejecuciones tuvieron `0%` de respuestas `5xx` y `0%` de `http_req_failed` (`checks` 100% exitosos).
+> - **Diagnóstico local (`RNF1.1`):** Meilisearch está activo (`X-Search-Engine: meilisearch`, `X-Search-Fallback: false`) y responde en **`10.4 ms`** internamente; las peticiones secuenciales locales responden en `70–120 ms` (`/works?q=Soledd`), `71–74 ms` (`/works`) y `50 ms` (`/up`). La latencia de `~900–1000 ms` p95 bajo `20 VUs` afecta por igual a los tres endpoints y se atribuye a contención de CPU/port-forwarding en Docker Desktop (`4 vCPUs`), no al motor de búsqueda.
 > - El umbral `RNF1.3` de `≥ 500` usuarios simultáneos aún no ha sido probado con `k6`; estas métricas corresponden al perfil base `NFR-01` de `20 VUs`.

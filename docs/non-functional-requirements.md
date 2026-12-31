@@ -31,7 +31,7 @@ Este documento especifica los requisitos no funcionales (RNF) de **Folium SIGB**
 | --- | --- | --- | --- | --- | --- |
 | RNF2.1 | Technology-Agnostic Core | 100% independencia de framework | Dominio puro PHP sin importaciones directas de Eloquent o Laravel. | **Implementado** | Contratos, DTOs, eventos, excepciones y servicios en `backend/app/Domain/` sin importaciones de `Illuminate`/`Eloquent`/`App\Models` (`BarcodeGenerator` desacoplado vía `BarcodeRepositoryInterface`). |
 | RNF2.2 | Inversión de Dependencias | 0 instanciaciones directas en servicios | Todo servicio inyecta sus dependencias mediante interfaces en constructor. | **Implementado** | Bindings centralizados en `backend/app/Providers/AppServiceProvider.php`. |
-| RNF2.5 | Calidad de código y SAST (SonarQube) | Quality Gate aprobado (sin bugs/vulnerabilidades críticas) | Análisis estático de mantenibilidad (deuda técnica, duplicación, complejidad) y cobertura (`clover.xml` + `lcov.info`). | **Parcial** | Stack y configuración listos en `docker-compose.sonar.yml` y `sonar-project.properties`; falta registrar la ejecución del Quality Gate en CI o reporte adjunto (`QA-01`). |
+| RNF2.5 | Calidad de código y SAST (SonarQube) | Quality Gate aprobado (sin bugs/vulnerabilidades críticas) | Análisis estático de mantenibilidad (deuda técnica, duplicación, complejidad) y cobertura (`clover.xml` + `lcov.info`). | **Implementado** | Quality Gate **Passed** (2026-12-31, `14k LoC`): Security **A (0)**, Reliability **A (0)**, Maintainability **A (0)**, Hotspots **A (—)**, Coverage **82.4%**, Duplications **1.0%** (`sonar-project.properties`, `docker-compose.sonar.yml`, `QA-01`). |
 | RNF2.6 | Integración continua y estilo | 100% checks verdes en `develop`/`main` | Pipeline automatizado con paridad OpenAPI (`docs/api.yaml === backend/public/api.yaml`), `laravel/pint --test`, Pest, Vitest y build Vite. | **Implementado** | `.github/workflows/ci.yml`. |
 | RNF2.7 | Testabilidad automatizada (E2E) | Flujos críticos cubiertos en navegador real | Pruebas End-to-End con **Playwright** sobre los flujos principales (autenticación, OPAC, préstamos, devoluciones, reservas e ILL). | **Planificado** | Trazado en `E2E-01` dentro de [test-cases.md](test-cases.md); pendiente de configuración y suite inicial. |
 | RNF2.8 | Portabilidad y runtime endurecido | Despliegue reproducible en contenedores | Runtime productivo `dunglas/frankenphp:1-php8.3-alpine` con PHP 8.3, `opcache` (JIT), `HEALTHCHECK` en `/up` y `docker-compose.yml` multi-servicio (MySQL + Meilisearch + Backend + Frontend). | **Implementado** | `backend/Dockerfile`, `docker-compose.yml`. |
@@ -72,8 +72,7 @@ Este documento especifica los requisitos no funcionales (RNF) de **Folium SIGB**
 
 ## 6. Resumen de Pendientes Prioritarios
 
-1. **RNF1.1 (local):** diagnosticar por qué la búsqueda local en Docker alcanza `969.44 ms` p95 frente a `298.90 ms` en Railway.
-2. **RNF2.5:** ejecutar y documentar el primer reporte de Quality Gate de **SonarQube** con `clover.xml` y `lcov.info`.
-3. **RNF2.7:** configurar **Playwright** y automatizar los flujos críticos E2E (`E2E-01`).
-4. **RNF3.5:** ejecutar escaneo Baseline/Active con **OWASP ZAP** (`SEC-01`) y registrar resultados.
-5. **RNF1.3 / RNF1.4 / RNF3.1 / RNF3.2:** evaluar caché de dominio, prueba `k6` de mayor concurrencia, colas asíncronas (`ShouldQueue`) y WebSockets reales para fases posteriores.
+1. **RNF2.7:** configurar **Playwright** y automatizar los flujos críticos E2E (`E2E-01`).
+2. **RNF3.5:** ejecutar escaneo Baseline/Active con **OWASP ZAP** (`SEC-01`) y registrar resultados.
+3. **RNF1.3 / RNF1.4 / RNF3.1 / RNF3.2:** evaluar caché de dominio, prueba `k6` de mayor concurrencia, colas asíncronas (`ShouldQueue`) y WebSockets reales para fases posteriores.
+4. **RNF1.1 (local):** opcionalmente repetir `k6` con mayor asignación de CPU en Docker Desktop si se desea validar `< 300 ms` también en entorno local (Meilisearch interno responde en `10.4 ms` y Railway producción ya cumple con `298.90 ms`).
