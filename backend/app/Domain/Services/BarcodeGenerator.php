@@ -4,13 +4,16 @@ declare(strict_types=1);
 
 namespace App\Domain\Services;
 
-use App\Models\Item;
-use Illuminate\Support\Facades\DB;
+use App\Domain\Contracts\BarcodeRepositoryInterface;
 use InvalidArgumentException;
 
 class BarcodeGenerator
 {
     public const DEFAULT_PREFIX = 'FOL';
+
+    public function __construct(
+        private BarcodeRepositoryInterface $repository
+    ) {}
 
     /**
      * Generate N sequential, guaranteed-unique barcodes (RF1.3 / US2-02).
@@ -28,18 +31,13 @@ class BarcodeGenerator
         $cleanPrefix = substr($cleanPrefix, 0, 12);
         $pattern = $cleanPrefix.'-';
 
-        $existingBarcodes = DB::table('items')
-            ->where('barcode', 'like', $pattern.'%')
-            ->lockForUpdate()
-            ->pluck('barcode')
-            ->all();
+        $existingBarcodes = $this->repository->findBarcodesByPrefixForUpdate($pattern);
 
         $maxSequence = 0;
         $existingLookup = [];
         foreach ($existingBarcodes as $code) {
-            $codeStr = (string) $code;
-            $existingLookup[$codeStr] = true;
-            $suffix = substr($codeStr, strlen($pattern));
+            $existingLookup[$code] = true;
+            $suffix = substr($code, strlen($pattern));
             if (ctype_digit($suffix)) {
                 $num = (int) $suffix;
                 if ($num > $maxSequence) {
@@ -54,7 +52,7 @@ class BarcodeGenerator
         while (count($generated) < $quantity) {
             $cursor++;
             $candidate = sprintf('%s-%06d', $cleanPrefix, $cursor);
-            if (! isset($existingLookup[$candidate]) && ! Item::where('barcode', $candidate)->exists()) {
+            if (! isset($existingLookup[$candidate]) && ! $this->repository->barcodeExists($candidate)) {
                 $existingLookup[$candidate] = true;
                 $generated[] = $candidate;
             }
